@@ -87,11 +87,12 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 
 /* Canvas */
 #canvasPage{padding:0;position:relative}
-.canvas-toolbar{position:fixed;bottom:calc(64px + var(--sab));left:12px;right:12px;display:flex;gap:8px;z-index:90}
-.toolbar-btn{flex:1;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 4px;color:var(--text);font-size:12px;font-weight:600;cursor:pointer;text-align:center;min-height:44px;display:flex;align-items:center;justify-content:center;gap:4px}
-.toolbar-btn:active{background:var(--accent);transform:scale(.97)}
-.toolbar-btn.accent{background:var(--accent);border-color:var(--accent);color:white}
-.toolbar-btn.danger{background:var(--error);border-color:var(--error);color:white}
+.canvas-toolbar{position:fixed;bottom:calc(64px + var(--sab));left:12px;right:12px;display:flex;gap:8px;z-index:90;align-items:center}
+.toolbar-btn{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 8px;color:var(--text);font-size:12px;font-weight:600;cursor:pointer;text-align:center;min-height:48px;display:flex;align-items:center;justify-content:center;gap:4px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.toolbar-btn:active{background:var(--accent);transform:scale(.95)}
+.toolbar-btn.accent{background:linear-gradient(135deg,var(--accent),#5a4bd1);border-color:var(--accent);color:white;box-shadow:0 4px 12px rgba(108,92,231,.4)}
+.toolbar-btn.accent:active{background:linear-gradient(135deg,#5a4bd1,var(--accent))}
+.toolbar-btn.danger{background:var(--error);border-color:var(--error);color:white;box-shadow:0 4px 12px rgba(255,107,107,.4)}
 .canvas-area{width:100%;height:100%;overflow:auto;position:relative;background-image:radial-gradient(circle,var(--border) 1px,transparent 1px);background-size:20px 20px;-webkit-overflow-scrolling:touch}
 #canvas{width:2000px;height:2000px;position:absolute;transform-origin:0 0}
 
@@ -392,13 +393,37 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 <div id="canvas"></div>
 </div>
 <div class="canvas-toolbar">
-<button class="toolbar-btn" onclick="zoomIn()">🔍+</button>
-<button class="toolbar-btn" onclick="zoomOut()">🔍−</button>
-<button class="toolbar-btn accent" id="runBtn" onclick="runFlow()">▶ Run</button>
-<button class="toolbar-btn danger" id="stopBtn" onclick="stopFlow()" style="display:none">⏹ Stop</button>
-<button class="toolbar-btn" onclick="validateFlow()">✓</button>
-<button class="toolbar-btn" onclick="autoArrange()">📐</button>
-<button class="toolbar-btn" onclick="clearCanvas()">🗑️</button>
+<!-- Zoom Controls -->
+<div style="display:flex;gap:6px;flex:0 0 auto">
+<button class="toolbar-btn" style="min-width:44px;border-radius:12px" onclick="zoomOut()">
+<span style="font-size:18px">−</span>
+</button>
+<div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:8px 12px;display:flex;align-items:center;font-size:12px;font-weight:600;min-width:60px;justify-content:center" id="zoomLevel">100%</div>
+<button class="toolbar-btn" style="min-width:44px;border-radius:12px" onclick="zoomIn()">
+<span style="font-size:18px">+</span>
+</button>
+</div>
+
+<!-- Main Action -->
+<button class="toolbar-btn accent" id="runBtn" onclick="runFlow()" style="flex:1;min-height:48px;font-size:14px;border-radius:12px;font-weight:700">
+▶ Run Flow
+</button>
+<button class="toolbar-btn danger" id="stopBtn" onclick="stopFlow()" style="display:none;flex:1;min-height:48px;font-size:14px;border-radius:12px;font-weight:700">
+⏹ Stop
+</button>
+
+<!-- Secondary Actions -->
+<div style="display:flex;gap:6px;flex:0 0 auto">
+<button class="toolbar-btn" style="min-width:44px;border-radius:12px" onclick="validateFlow()" title="Validate">
+✓
+</button>
+<button class="toolbar-btn" style="min-width:44px;border-radius:12px" onclick="autoArrange()" title="Auto Arrange">
+📐
+</button>
+<button class="toolbar-btn" style="min-width:44px;border-radius:12px" onclick="clearCanvas()" title="Clear">
+🗑️
+</button>
+</div>
 </div>
 <div class="exec-status" id="execStatus" style="display:none">
 <div class="exec-header">
@@ -870,6 +895,8 @@ function zoomOut(){zoom=Math.max(0.3,zoom-0.1);updateZoom();haptic(5)}
 function updateZoom(){
   document.getElementById('canvas').style.transform='scale('+zoom+')';
   document.getElementById('canvas').style.transformOrigin='0 0';
+  var zoomEl=document.getElementById('zoomLevel');
+  if(zoomEl)zoomEl.textContent=Math.round(zoom*100)+'%';
 }
 function clearCanvas(){
   nodes=[];conns=[];nodeEls={};nid=0;
