@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#6c5ce7">
+<title>FlowBuilder</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:linear-gradient(135deg,#0f1117,#1a1a2e);height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:-apple-system,system-ui,sans-serif;color:white}
+.logo{width:120px;height:120px;margin-bottom:24px;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.05);opacity:0.8}}
+h1{font-size:28px;font-weight:700;margin-bottom:8px}
+p{font-size:14px;color:#8b8fa8}
+.loading{margin-top:40px;display:flex;gap:8px}
+.loading span{width:12px;height:12px;background:#6c5ce7;border-radius:50%;animation:bounce 1.4s infinite ease-in-out}
+.loading span:nth-child(1){animation-delay:0s}
+.loading span:nth-child(2){animation-delay:.2s}
+.loading span:nth-child(3){animation-delay:.4s}
+@keyframes bounce{0%,80%,100%{transform:scale(.6);opacity:.4}40%{transform:scale(1);opacity:1}}
+</style>
+</head>
+<body>
+<img src="icon-512.svg" class="logo" alt="FlowBuilder">
+<h1>FlowBuilder</h1>
+<p>AI Workflow Builder for Android</p>
+<div class="loading"><span></span><span></span><span></span></div>
+<script>
+setTimeout(function(){window.location.href='index.html'},2000);
+</script>
+</body>
+</html>

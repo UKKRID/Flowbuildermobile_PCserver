@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0f1117">
 <meta name="apple-mobile-web-app-title" content="FlowBuilder">
-<link rel="manifest" href="data:application/json;base64,eyJuYW1lIjoiRmxvd0J1aWxkZXIiLCJzaG9ydF9uYW1lIjoiRmxvd0J1aWxkZXIiLCJzdGFydF91cmwiOiIuIiwiZGlzcGxheSI6InN0YW5kYWxvbmUiLCJiYWNrZ3JvdW5kX2NvbG9yIjoiIzBmMTExNyIsInRoZW1lX2NvbG9yIjoiIzZjNWNlNyJ9">
+<link rel="manifest" href="manifest.json">
 <title>FlowBuilder v2.0</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -1452,6 +1452,15 @@ document.addEventListener('gesturestart',function(e){e.preventDefault()});
 addLog('info','FlowBuilder v2.0 ready (100% mobile-first)');
 loadFromStorage();loadExecutionHistory();
 setTimeout(doConnect,500);
+
+// ===== SERVICE WORKER =====
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('/sw.js').then(function(reg){
+    addLog('info','Service Worker registered');
+  }).catch(function(err){
+    addLog('error','Service Worker error: '+err.message);
+  });
+}
 
 // ===== FULLSCREEN ON ANDROID =====
 if(document.documentElement.requestFullscreen){document.documentElement.requestFullscreen().catch(function(){})}
