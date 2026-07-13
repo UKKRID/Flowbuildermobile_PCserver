@@ -152,6 +152,9 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 .import-export-btns button:active{background:var(--accent);color:white}
 .validation-error{background:rgba(255,107,107,.1);border:1px solid var(--error);border-radius:8px;padding:10px;margin:10px 16px;font-size:11px;color:var(--error)}
 .validation-success{background:rgba(0,184,148,.1);border:1px solid var(--success);border-radius:8px;padding:10px;margin:10px 16px;font-size:11px;color:var(--success)}
+.view-mode-btn.active{background:var(--accent)!important;color:white!important;border-color:var(--accent)!important}
+.output-loading{display:flex;align-items:center;justify-content:center;padding:40px;color:var(--muted)}
+.output-loading .spinner{width:24px;height:24px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin-right:10px}
 </style>
 </head>
 <body>
@@ -369,12 +372,21 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 </div>
 </div>
 
-<!-- Output Modal -->
+<!-- Output Modal (Enhanced) -->
 <div class="modal-overlay" id="outputModal">
-<div class="modal">
-<div class="modal-header"><h3>📤 Output</h3><button class="modal-close" onclick="closeOutput()">×</button></div>
-<div class="modal-body" id="modalBody"><pre id="outputContent"></pre></div>
+<div class="modal" style="max-width:560px">
+<div class="modal-header">
+<h3>📤 Output</h3>
+<div style="display:flex;gap:4px">
+<button class="view-mode-btn" data-mode="raw" onclick="setOutputViewMode('raw')" style="background:var(--accent);color:white;border:none;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer">Raw</button>
+<button class="view-mode-btn" data-mode="preview" onclick="setOutputViewMode('preview')" style="background:var(--card);color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer">Preview</button>
+<button class="view-mode-btn" data-mode="markdown" onclick="setOutputViewMode('markdown')" style="background:var(--card);color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer">Markdown</button>
+</div>
+<button class="modal-close" onclick="closeOutput()">×</button>
+</div>
+<div class="modal-body" id="modalBody"><pre id="outputContent" style="white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.5"></pre></div>
 <div class="modal-footer">
+<button class="modal-btn secondary" onclick="downloadOutput()">💾 Download</button>
 <button class="modal-btn secondary" onclick="closeOutput()">Close</button>
 <button class="modal-btn primary" onclick="copyOutput()">📋 Copy</button>
 </div>
@@ -1761,29 +1773,119 @@ function addMessage(role, content) {
   chatArea.scrollTop = chatArea.scrollHeight;
 }
 
-// ===== OUTPUT MODAL =====
+// ===== OUTPUT MODAL (Enhanced with preview) =====
+var currentOutputContent = '';
+var outputViewMode = 'raw'; // 'raw', 'preview', 'markdown'
+
 function showOutput(content) {
+  currentOutputContent = content || '';
   var modalBody = document.getElementById('modalBody');
-  var pre = document.getElementById('outputContent');
-  pre.textContent = content;
+  
+  // Clear existing previews
   var existingFrame = modalBody.querySelector('.html-preview');
   if (existingFrame) existingFrame.remove();
-  if (content && (content.indexOf('<html') >= 0 || content.indexOf('<div') >= 0 || content.indexOf('<body') >= 0)) {
-    var iframe = document.createElement('iframe');
-    iframe.className = 'html-preview';
-    iframe.sandbox = 'allow-scripts';
-    modalBody.appendChild(iframe);
-    iframe.srcdoc = content;
-  }
+  var existingMd = modalBody.querySelector('.markdown-preview');
+  if (existingMd) existingMd.remove();
+  
+  // Set raw content
+  var pre = document.getElementById('outputContent');
+  pre.textContent = currentOutputContent;
+  
+  // Auto-detect content type and show preview
+  updateOutputPreview();
+  
   document.getElementById('outputModal').classList.add('open');
 }
 
-function closeOutput() { document.getElementById('outputModal').classList.remove('open'); }
+function updateOutputPreview() {
+  var modalBody = document.getElementById('modalBody');
+  var pre = document.getElementById('outputContent');
+  
+  // Remove existing previews
+  var existingFrame = modalBody.querySelector('.html-preview');
+  if (existingFrame) existingFrame.remove();
+  var existingMd = modalBody.querySelector('.markdown-preview');
+  if (existingMd) existingMd.remove();
+  
+  if (outputViewMode === 'preview') {
+    // HTML Preview
+    if (currentOutputContent && (
+      currentOutputContent.indexOf('<html') >= 0 || 
+      currentOutputContent.indexOf('<div') >= 0 || 
+      currentOutputContent.indexOf('<body') >= 0 ||
+      currentOutputContent.indexOf('<!DOCTYPE') >= 0
+    )) {
+      var iframe = document.createElement('iframe');
+      iframe.className = 'html-preview';
+      iframe.sandbox = 'allow-scripts';
+      iframe.style.width = '100%';
+      iframe.style.height = '400px';
+      iframe.style.border = '1px solid var(--border)';
+      iframe.style.borderRadius = '8px';
+      iframe.style.background = 'white';
+      modalBody.appendChild(iframe);
+      iframe.srcdoc = currentOutputContent;
+      pre.style.display = 'none';
+    } else {
+      // Not HTML, show as text
+      pre.style.display = 'block';
+      showToast('Not HTML content');
+      outputViewMode = 'raw';
+    }
+  } else if (outputViewMode === 'markdown') {
+    // Markdown Preview (simple rendering)
+    var mdDiv = document.createElement('div');
+    mdDiv.className = 'markdown-preview';
+    mdDiv.style.cssText = 'padding:12px;background:var(--card);border:1px solid var(--border);border-radius:8px;font-size:13px;line-height:1.6;max-height:400px;overflow-y:auto;';
+    mdDiv.innerHTML = renderMarkdown(currentOutputContent);
+    modalBody.appendChild(mdDiv);
+    pre.style.display = 'none';
+  } else {
+    // Raw view
+    pre.style.display = 'block';
+    pre.textContent = currentOutputContent;
+  }
+  
+  // Update view mode buttons
+  document.querySelectorAll('.view-mode-btn').forEach(function(btn) {
+    btn.classList.remove('active');
+    if (btn.dataset.mode === outputViewMode) btn.classList.add('active');
+  });
+}
+
+function renderMarkdown(text) {
+  if (!text) return '';
+  var html = escHtml(text);
+  // Simple markdown rendering
+  html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+  html = html.replace(/\*(.*?)\*/g, '<em>$1</em>');
+  html = html.replace(/`(.*?)`/g, '<code style="background:var(--input-bg);padding:2px 6px;border-radius:4px;font-size:12px">$1</code>');
+  html = html.replace(/```([\s\S]*?)```/g, '<pre style="background:var(--input-bg);padding:10px;border-radius:6px;overflow-x:auto;font-size:12px">$1</pre>');
+  html = html.replace(/^### (.*$)/gm, '<h3 style="font-size:14px;margin:10px 0 5px">$1</h3>');
+  html = html.replace(/^## (.*$)/gm, '<h2 style="font-size:16px;margin:12px 0 5px">$1</h2>');
+  html = html.replace(/^# (.*$)/gm, '<h1 style="font-size:18px;margin:14px 0 5px">$1</h1>');
+  html = html.replace(/^- (.*$)/gm, '<li style="margin-left:20px">$1</li>');
+  html = html.replace(/\n/g, '<br>');
+  return html;
+}
+
+function setOutputViewMode(mode) {
+  outputViewMode = mode;
+  updateOutputPreview();
+}
+
+function closeOutput() { 
+  document.getElementById('outputModal').classList.remove('open');
+  outputViewMode = 'raw';
+}
 
 function copyOutput() {
-  var text = document.getElementById('outputContent').textContent;
+  var text = currentOutputContent;
   if (navigator.clipboard) {
-    navigator.clipboard.writeText(text);
+    navigator.clipboard.writeText(text).then(function() {
+      showToast('✅ Copied to clipboard');
+      addLog('success', 'Copied to clipboard');
+    });
   } else {
     var ta = document.createElement('textarea');
     ta.value = text;
@@ -1791,9 +1893,20 @@ function copyOutput() {
     ta.select();
     document.execCommand('copy');
     ta.remove();
+    showToast('✅ Copied to clipboard');
+    addLog('success', 'Copied to clipboard');
   }
-  addLog('success', 'Copied to clipboard');
-  showToast('Copied!');
+}
+
+function downloadOutput() {
+  var blob = new Blob([currentOutputContent], {type: 'text/plain'});
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = 'output-' + Date.now() + '.txt';
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('✅ Downloaded');
 }
 
 // ===== EXECUTION HISTORY (NEW from n8n) =====
