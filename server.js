@@ -2,7 +2,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
-const PORT = 8889;
+const PORT = 8890;
 const BASE = __dirname;
 const OLLAMA_HOST = '127.0.0.1';
 const OLLAMA_PORT = 11434;
