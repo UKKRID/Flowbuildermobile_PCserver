@@ -1150,8 +1150,10 @@ var isRunning = false;
 var currentAbortController = null;
 var execStepCount = 0;
 var execTotalSteps = 0;
-var executedNodes = {}; // Track executed nodes to prevent infinite loops
-var MAX_EXECUTION_LIMIT = 100; // Safety limit
+var executionPath = []; // Track current execution path for cycle detection
+var nodeExecutionCount = {}; // Track how many times each node executed
+var MAX_EXECUTION_LIMIT = 50; // Safety limit - max steps per flow
+var MAX_NODE_EXECUTIONS = 3; // Max times a single node can execute
 
 function showExecStatus(title, detail, step, total) {
   var el = document.getElementById('execStatus');
@@ -1205,7 +1207,8 @@ function runFlow() {
   isRunning = true;
   execStepCount = 0;
   execTotalSteps = nodes.length;
-  executedNodes = {}; // Reset cycle detection
+  executionPath = []; // Reset execution path
+  nodeExecutionCount = {}; // Reset node execution counts
   currentAbortController = new AbortController();
   
   // NEW: Create execution record (from n8n)
@@ -1305,10 +1308,10 @@ function executeNode(nid2, ctx, retryCount) {
   return new Promise(function(resolve, reject) {
     if (!isRunning) { resolve(); return; }
     
-    // Safety limit check
+    // Safety limit check - total steps
     if (execStepCount >= MAX_EXECUTION_LIMIT) {
-      addLog('error', 'Execution limit reached (' + MAX_EXECUTION_LIMIT + ')');
-      showToast('❌ Execution limit reached');
+      addLog('error', 'Execution limit reached (' + MAX_EXECUTION_LIMIT + ' steps)');
+      showToast('❌ Flow stopped: too many steps');
       reject(new Error('Execution limit reached'));
       return;
     }
@@ -1316,15 +1319,25 @@ function executeNode(nid2, ctx, retryCount) {
     var n = nodes.find(function(x) { return x.id === nid2; });
     if (!n) { resolve(); return; }
     
-    // Cycle detection - check if this node is already running in current path
-    if (executedNodes[nid2] && executedNodes[nid2] > 0 && n.type !== 'start') {
-      addLog('warning', 'Cycle detected at node: ' + n.title + ', skipping');
+    // Cycle detection - check if node is in current execution path
+    if (executionPath.indexOf(nid2) !== -1 && n.type !== 'start') {
+      addLog('warning', '⛔ Cycle detected: ' + n.title + ' (already in path), stopping branch');
+      showToast('⛔ Cycle stopped: ' + n.title);
       resolve({value: ctx.response});
       return;
     }
     
+    // Per-node execution limit
+    nodeExecutionCount[nid2] = (nodeExecutionCount[nid2] || 0) + 1;
+    if (nodeExecutionCount[nid2] > MAX_NODE_EXECUTIONS) {
+      addLog('warning', '⛔ Node execution limit: ' + n.title + ' (max ' + MAX_NODE_EXECUTIONS + ' times)');
+      resolve({value: ctx.response});
+      return;
+    }
+    
+    // Add to execution path
+    executionPath.push(nid2);
     setRunning(nid2, true);
-    executedNodes[nid2] = (executedNodes[nid2] || 0) + 1;
     execStepCount++;
     
     // Update execution record
@@ -1345,7 +1358,9 @@ function executeNode(nid2, ctx, retryCount) {
     try {
       processNode(n, ctx).then(function(result) {
         setRunning(nid2, false);
-        executedNodes[nid2] = Math.max(0, (executedNodes[nid2] || 1) - 1);
+        // Remove from path after execution
+        var pathIdx = executionPath.indexOf(nid2);
+        if (pathIdx !== -1) executionPath.splice(pathIdx, 1);
         
         // Update execution record
         if (currentExecution) {
@@ -1379,7 +1394,8 @@ function executeNode(nid2, ctx, retryCount) {
         }
       }).catch(function(err) {
         setRunning(nid2, false);
-        executedNodes[nid2] = Math.max(0, (executedNodes[nid2] || 1) - 1);
+        var pathIdx = executionPath.indexOf(nid2);
+        if (pathIdx !== -1) executionPath.splice(pathIdx, 1);
         
         // Update execution record with error
         if (currentExecution) {
@@ -1391,10 +1407,11 @@ function executeNode(nid2, ctx, retryCount) {
         // Check for retry config - only retry if under limit
         var maxRetries = (n.config && n.config.maxRetries) || 3;
         if (n.config && n.config.retryOnFail && retryCount < maxRetries) {
+          nodeExecutionCount[nid2]--; // Don't count retries
           addLog('warning', 'Retrying node: ' + n.title + ' (attempt ' + (retryCount + 1) + '/' + maxRetries + ')');
           setTimeout(function() {
             executeNode(nid2, ctx, retryCount + 1).then(resolve).catch(reject);
-          }, 1000 * (retryCount + 1)); // Linear backoff
+          }, 1000 * (retryCount + 1));
         } else {
           updateExecStatus('❌ ' + n.title + ' error', err.message);
           addLog('error', 'Error in ' + n.title + ': ' + err.message);
@@ -1412,7 +1429,8 @@ function executeNode(nid2, ctx, retryCount) {
       });
     } catch(e) {
       setRunning(nid2, false);
-      executedNodes[nid2] = Math.max(0, (executedNodes[nid2] || 1) - 1);
+      var pathIdx = executionPath.indexOf(nid2);
+      if (pathIdx !== -1) executionPath.splice(pathIdx, 1);
       reject(e);
     }
   });
