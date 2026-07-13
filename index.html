@@ -255,7 +255,7 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 <!-- Connect Panel -->
 <div class="connect-panel">
 <div class="connect-row">
-<input class="connect-input" id="serverInput" placeholder="Server IP:Port" value="10.0.2.2:8890" inputmode="url" autocorrect="off" autocapitalize="off">
+<input class="connect-input" id="serverInput" placeholder="Server IP:Port" value="192.168.0.101:8890" inputmode="url" autocorrect="off" autocapitalize="off">
 <button class="connect-btn" id="connectBtn" onclick="doConnect()">Connect</button>
 <button class="theme-toggle" id="themeBtn" onclick="toggleTheme()">🌙</button>
 </div>
@@ -538,7 +538,7 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 
 <script>
 // ===== STATE =====
-var isConnected=false,serverUrl='http://10.0.2.2:8890',selectedModel='';
+var isConnected=false,serverUrl='http://192.168.0.101:8890',selectedModel='';
 var nodes=[],conns=[],nodeEls={},nid=0,zoom=1,logOpen=false,currentPage='templates';
 var connectingFrom=null,editingNodeId=null,isDark=true;
 var executionHistory=[],currentExecution=null;
