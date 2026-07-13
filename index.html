@@ -482,21 +482,32 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 
 <!-- Output Modal -->
 <div class="modal-overlay" id="outputModal">
-<div class="modal">
+<div class="modal" style="max-height:90vh">
 <div class="modal-header">
-<h3>📤 Output</h3>
-<div style="display:flex;gap:6px">
-<button class="view-mode-btn active" data-mode="raw" onclick="setOutputViewMode('raw')" style="background:var(--accent);color:white;border:none;border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer">Raw</button>
-<button class="view-mode-btn" data-mode="preview" onclick="setOutputViewMode('preview')" style="background:var(--card);color:var(--muted);border:1px solid var(--border);border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer">Preview</button>
-<button class="view-mode-btn" data-mode="markdown" onclick="setOutputViewMode('markdown')" style="background:var(--card);color:var(--muted);border:1px solid var(--border);border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer">MD</button>
+<h3>📤 Output Preview</h3>
+<div style="display:flex;gap:4px">
+<button class="view-mode-btn active" data-mode="raw" onclick="setOutputViewMode('raw')" style="background:var(--accent);color:white;border:none;border-radius:6px;padding:5px 10px;font-size:11px;cursor:pointer">Raw</button>
+<button class="view-mode-btn" data-mode="preview" onclick="setOutputViewMode('preview')" style="background:var(--card);color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:5px 10px;font-size:11px;cursor:pointer">HTML</button>
+<button class="view-mode-btn" data-mode="markdown" onclick="setOutputViewMode('markdown')" style="background:var(--card);color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:5px 10px;font-size:11px;cursor:pointer">MD</button>
+<button class="view-mode-btn" data-mode="json" onclick="setOutputViewMode('json')" style="background:var(--card);color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:5px 10px;font-size:11px;cursor:pointer">JSON</button>
 </div>
 <button class="modal-close" onclick="closeOutput()">×</button>
 </div>
-<div class="modal-body" id="modalBody"><pre id="outputContent"></pre></div>
-<div class="modal-footer">
-<button class="modal-btn secondary" onclick="downloadOutput()">💾</button>
-<button class="modal-btn secondary" onclick="closeOutput()">Close</button>
-<button class="modal-btn primary" onclick="copyOutput()">📋 Copy</button>
+<!-- Output Info Bar -->
+<div id="outputInfoBar" style="padding:8px 16px;background:var(--input-bg);border-bottom:1px solid var(--border);font-size:11px;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap">
+<span id="outputChars">Characters: 0</span>
+<span id="outputLines">Lines: 0</span>
+<span id="outputWords">Words: 0</span>
+<span id="outputSize">Size: 0 B</span>
+<span id="outputTime">Time: -</span>
+</div>
+<div class="modal-body" id="modalBody" style="max-height:50vh;overflow-y:auto"><pre id="outputContent" style="font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word"></pre></div>
+<div class="modal-footer" style="flex-wrap:wrap;gap:6px">
+<button class="modal-btn secondary" onclick="downloadOutput()" style="flex:1">💾 บันทึก .txt</button>
+<button class="modal-btn secondary" onclick="downloadOutputJSON()" style="flex:1">📄 บันทึก .json</button>
+<button class="modal-btn secondary" onclick="downloadOutputHTML()" style="flex:1">🌐 บันทึก .html</button>
+<button class="modal-btn primary" onclick="copyOutput()" style="flex:1">📋 Copy</button>
+<button class="modal-btn secondary" onclick="closeOutput()" style="flex:1">ปิด</button>
 </div>
 </div>
 </div>
@@ -1363,30 +1374,58 @@ function addMessage(role,content){
 }
 
 // ===== OUTPUT MODAL =====
+var outputTimestamp='';
 function showOutput(content){
   currentOutputContent=content||'';outputViewMode='raw';haptic(10);
+  outputTimestamp=new Date().toLocaleString('th-TH');
   var modalBody=document.getElementById('modalBody');
-  modalBody.querySelectorAll('.html-preview,.markdown-preview').forEach(function(el){el.remove()});
+  modalBody.querySelectorAll('.html-preview,.markdown-preview,.json-preview').forEach(function(el){el.remove()});
   document.getElementById('outputContent').textContent=currentOutputContent;
   document.getElementById('outputContent').style.display='block';
+  // Update info bar
+  var chars=currentOutputContent.length;
+  var lines=currentOutputContent.split('\n').length;
+  var words=currentOutputContent.split(/\s+/).filter(function(w){return w.length>0}).length;
+  var bytes=new Blob([currentOutputContent]).size;
+  var sizeStr=bytes>1024?Math.round(bytes/1024)+' KB':bytes+' B';
+  document.getElementById('outputChars').textContent='Characters: '+chars;
+  document.getElementById('outputLines').textContent='Lines: '+lines;
+  document.getElementById('outputWords').textContent='Words: '+words;
+  document.getElementById('outputSize').textContent='Size: '+sizeStr;
+  document.getElementById('outputTime').textContent='Time: '+outputTimestamp;
   document.querySelectorAll('.view-mode-btn').forEach(function(btn){btn.classList.remove('active');if(btn.dataset.mode==='raw')btn.classList.add('active')});
   document.getElementById('outputModal').classList.add('open');
 }
 function setOutputViewMode(mode){
   outputViewMode=mode;haptic(5);
   var modalBody=document.getElementById('modalBody'),pre=document.getElementById('outputContent');
-  modalBody.querySelectorAll('.html-preview,.markdown-preview').forEach(function(el){el.remove()});
+  modalBody.querySelectorAll('.html-preview,.markdown-preview,.json-preview').forEach(function(el){el.remove()});
   if(mode==='preview'){
     if(currentOutputContent&&(currentOutputContent.indexOf('<html')>=0||currentOutputContent.indexOf('<div')>=0||currentOutputContent.indexOf('<body')>=0||currentOutputContent.indexOf('<!DOCTYPE')>=0)){
       var iframe=document.createElement('iframe');iframe.className='html-preview';iframe.sandbox='allow-scripts';
+      iframe.style.cssText='width:100%;height:400px;border:1px solid var(--border);border-radius:8px;background:white';
       modalBody.appendChild(iframe);iframe.srcdoc=currentOutputContent;pre.style.display='none';
-    }else{pre.style.display='block';showToast('Not HTML');outputViewMode='raw'}
+    }else{pre.style.display='block';showToast('Not HTML content');outputViewMode='raw'}
   }else if(mode==='markdown'){
     var mdDiv=document.createElement('div');mdDiv.className='markdown-preview';
     mdDiv.style.cssText='padding:12px;background:var(--card);border:1px solid var(--border);border-radius:10px;font-size:13px;line-height:1.6;max-height:400px;overflow-y:auto';
     mdDiv.innerHTML=renderMarkdown(currentOutputContent);modalBody.appendChild(mdDiv);pre.style.display='none';
+  }else if(mode==='json'){
+    var jsonDiv=document.createElement('div');jsonDiv.className='json-preview';
+    jsonDiv.style.cssText='padding:12px;background:var(--input-bg);border:1px solid var(--border);border-radius:10px;font-size:12px;line-height:1.5;max-height:400px;overflow:auto;font-family:monospace;white-space:pre-wrap';
+    try{var parsed=JSON.parse(currentOutputContent);jsonDiv.innerHTML=syntaxHighlight(JSON.stringify(parsed,null,2))}catch(e){jsonDiv.textContent=currentOutputContent}
+    modalBody.appendChild(jsonDiv);pre.style.display='none';
   }else{pre.style.display='block';pre.textContent=currentOutputContent}
   document.querySelectorAll('.view-mode-btn').forEach(function(btn){btn.classList.remove('active');if(btn.dataset.mode===mode)btn.classList.add('active')});
+}
+function syntaxHighlight(json){
+  json=json.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return json.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,function(match){
+    var style='color:#e4e6f0';
+    if(/^"/.test(match)){if(/:$/.test(match)){style='color:#6c5ce7'}else{style='color:#00b894'}}
+    else if(/true|false/.test(match)){style='color:#fdcb6e'}
+    else if(/null/.test(match)){style='color:#ff6b6b'}
+    return'<span style="'+style+'">'+match+'</span>'});
 }
 function renderMarkdown(text){
   if(!text)return'';var html=escHtml(text);
@@ -1405,9 +1444,22 @@ function copyOutput(){
   else{var ta=document.createElement('textarea');ta.value=currentOutputContent;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();showToast('✅ Copied');haptic(20)}
 }
 function downloadOutput(){
-  var blob=new Blob([currentOutputContent],{type:'text/plain'});var url=URL.createObjectURL(blob);
-  var a=document.createElement('a');a.href=url;a.download='output-'+Date.now()+'.txt';a.click();URL.revokeObjectURL(url);
-  showToast('✅ Downloaded');haptic(20);
+  var blob=new Blob([currentOutputContent],{type:'text/plain;charset=utf-8'});var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');a.href=url;a.download='output-'+Date.now()+'.txt';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+  showToast('✅ บันทึก .txt แล้ว');haptic(20);addLog('success','Downloaded output as .txt');
+}
+function downloadOutputJSON(){
+  var jsonStr=currentOutputContent;
+  try{jsonStr=JSON.stringify(JSON.parse(currentOutputContent),null,2)}catch(e){}
+  var blob=new Blob([jsonStr],{type:'application/json;charset=utf-8'});var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');a.href=url;a.download='output-'+Date.now()+'.json';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+  showToast('✅ บันทึก .json แล้ว');haptic(20);addLog('success','Downloaded output as .json');
+}
+function downloadOutputHTML(){
+  var html='<!DOCTYPE html><html><head><meta charset="UTF-8"><title>FlowBuilder Output</title><style>body{font-family:sans-serif;max-width:800px;margin:40px auto;padding:20px;background:#f5f5f5}pre{background:#1e2030;color:#e4e6f0;padding:16px;border-radius:8px;overflow-x:auto;font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word}h1{font-size:20px;color:#333}.meta{color:#888;font-size:12px;margin-bottom:20px}</style></head><body><h1>📤 FlowBuilder Output</h1><div class="meta">Generated: '+outputTimestamp+' | Characters: '+currentOutputContent.length+'</div><pre>'+currentOutputContent.replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</pre></body></html>';
+  var blob=new Blob([html],{type:'text/html;charset=utf-8'});var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');a.href=url;a.download='output-'+Date.now()+'.html';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+  showToast('✅ บันทึก .html แล้ว');haptic(20);addLog('success','Downloaded output as .html');
 }
 
 // ===== EXECUTION HISTORY =====
