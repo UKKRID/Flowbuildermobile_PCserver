@@ -96,7 +96,9 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 #canvas{width:2000px;height:2000px;position:absolute;transform-origin:0 0}
 
 /* Nodes */
-.node{position:absolute;background:linear-gradient(135deg,var(--card),var(--header-bg));border:2px solid var(--border);border-radius:12px;padding:12px;min-width:120px;cursor:move;z-index:10;animation:slideIn .2s ease;touch-action:none}
+.node{position:absolute;background:linear-gradient(135deg,var(--card),var(--header-bg));border:2px solid var(--border);border-radius:12px;padding:12px;min-width:140px;max-width:180px;cursor:move;z-index:10;animation:slideIn .2s ease;touch-action:none}
+.node-config{word-break:break-all}
+.node-service{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .node:active{box-shadow:0 0 0 2px var(--accent)}
 .node.running{box-shadow:0 0 12px var(--accent);animation:nodeGlow 1s infinite;border-color:var(--success)!important}
 .node.error{border-color:var(--error)!important;animation:nodeError .5s ease}
@@ -336,25 +338,49 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 <div class="page" id="nodesPage">
 <div class="nodes-section">
 <h2>📦 Node Palette</h2>
+<p style="font-size:11px;color:var(--muted);margin-bottom:12px">Tap a node to add it to canvas. Long press to see details.</p>
 <div class="node-grid">
-<div class="node-card" onclick="addNode('start')"><div class="icon">🚀</div><div class="name">Start</div><div class="desc">Flow entry</div></div>
-<div class="node-card" onclick="addNode('agent')"><div class="icon">🤖</div><div class="name">Agent</div><div class="desc">AI thinking</div></div>
-<div class="node-card" onclick="addNode('localai')"><div class="icon">🧠</div><div class="name">Local AI</div><div class="desc">Ollama LLM</div></div>
-<div class="node-card" onclick="addNode('prompt')"><div class="icon">📝</div><div class="name">Prompt</div><div class="desc">Template</div></div>
-<div class="node-card" onclick="addNode('search')"><div class="icon">🔍</div><div class="name">Search</div><div class="desc">Find data</div></div>
-<div class="node-card" onclick="addNode('process')"><div class="icon">⚙️</div><div class="name">Process</div><div class="desc">Transform</div></div>
-<div class="node-card" onclick="addNode('decision')"><div class="icon">🔀</div><div class="name">Decision</div><div class="desc">Branch</div></div>
-<div class="node-card" onclick="addNode('data')"><div class="icon">📊</div><div class="name">Data</div><div class="desc">Store/Load</div></div>
-<div class="node-card" onclick="addNode('database')"><div class="icon">🗄️</div><div class="name">Database</div><div class="desc">HTTP API</div></div>
-<div class="node-card" onclick="addNode('imagegen')"><div class="icon">🖼️</div><div class="name">ImageGen</div><div class="desc">Generate img</div></div>
-<div class="node-card" onclick="addNode('videogen')"><div class="icon">🎬</div><div class="name">VideoGen</div><div class="desc">Generate vid</div></div>
-<div class="node-card" onclick="addNode('tts')"><div class="icon">🔊</div><div class="name">TTS</div><div class="desc">Text to speech</div></div>
-<div class="node-card" onclick="addNode('metrics')"><div class="icon">📊</div><div class="name">Metrics</div><div class="desc">Performance</div></div>
-<div class="node-card" onclick="addNode('output')"><div class="icon">📤</div><div class="name">Output</div><div class="desc">Show result</div></div>
-<div class="node-card" onclick="addNode('end')"><div class="icon">🏁</div><div class="name">End</div><div class="desc">Flow end</div></div>
-<div class="node-card" onclick="addNode('error')"><div class="icon">❌</div><div class="name">Error</div><div class="desc">Handle error</div></div>
-<div class="node-card" onclick="addNode('retry')"><div class="icon">🔄</div><div class="name">Retry</div><div class="desc">Retry logic</div></div>
-<div class="node-card" onclick="addNode('webhook')"><div class="icon">🪝</div><div class="name">Webhook</div><div class="desc">HTTP trigger</div></div>
+<div class="node-card" onclick="addNode('start')"><div class="icon">🚀</div><div class="name">Start</div><div class="desc">Entry point</div><div style="font-size:8px;color:var(--success);margin-top:2px">Local</div></div>
+<div class="node-card" style="border-color:#667eea" onclick="addNode('agent')"><div class="icon">🤖</div><div class="name">Cloud AI</div><div class="desc">OpenAI/Claude/Gemini</div><div style="font-size:8px;color:#667eea;margin-top:2px">☁️ Cloud API</div></div>
+<div class="node-card" style="border-color:#00b894" onclick="addNode('localai')"><div class="icon">🧠</div><div class="name">Local AI</div><div class="desc">Ollama LLM</div><div style="font-size:8px;color:#00b894;margin-top:2px">🏠 Local</div></div>
+<div class="node-card" onclick="addNode('prompt')"><div class="icon">📝</div><div class="name">Prompt</div><div class="desc">Template</div><div style="font-size:8px;color:var(--success);margin-top:2px">Local</div></div>
+<div class="node-card" onclick="addNode('search')"><div class="icon">🔍</div><div class="name">Search</div><div class="desc">Wikipedia/Web</div><div style="font-size:8px;color:#667eea;margin-top:2px">🌐 API</div></div>
+<div class="node-card" onclick="addNode('process')"><div class="icon">⚙️</div><div class="name">Process</div><div class="desc">Transform text</div><div style="font-size:8px;color:var(--success);margin-top:2px">Local</div></div>
+<div class="node-card" onclick="addNode('decision')"><div class="icon">🔀</div><div class="name">Decision</div><div class="desc">If/Else branch</div><div style="font-size:8px;color:var(--success);margin-top:2px">Local</div></div>
+<div class="node-card" onclick="addNode('data')"><div class="icon">📊</div><div class="name">Data</div><div class="desc">Store/Load</div><div style="font-size:8px;color:var(--success);margin-top:2px">Local Storage</div></div>
+<div class="node-card" style="border-color:#fc8181" onclick="addNode('database')"><div class="icon">🗄️</div><div class="name">HTTP API</div><div class="desc">REST calls</div><div style="font-size:8px;color:#fc8181;margin-top:2px">🌐 External API</div></div>
+<div class="node-card" onclick="addNode('imagegen')"><div class="icon">🖼️</div><div class="name">Image Gen</div><div class="desc">DALL-E/SD</div><div style="font-size:8px;color:#667eea;margin-top:2px">☁️ AI API</div></div>
+<div class="node-card" onclick="addNode('videogen')"><div class="icon">🎬</div><div class="name">Video Gen</div><div class="desc">Runway/Pika</div><div style="font-size:8px;color:#667eea;margin-top:2px">☁️ AI API</div></div>
+<div class="node-card" onclick="addNode('tts')"><div class="icon">🔊</div><div class="name">TTS</div><div class="desc">Text to speech</div><div style="font-size:8px;color:#667eea;margin-top:2px">☁️ AI API</div></div>
+<div class="node-card" onclick="addNode('metrics')"><div class="icon">📊</div><div class="name">Metrics</div><div class="desc">Track perf</div><div style="font-size:8px;color:var(--success);margin-top:2px">Local</div></div>
+<div class="node-card" onclick="addNode('output')"><div class="icon">📤</div><div class="name">Output</div><div class="desc">Show result</div><div style="font-size:8px;color:var(--success);margin-top:2px">UI Only</div></div>
+<div class="node-card" onclick="addNode('end')"><div class="icon">🏁</div><div class="name">End</div><div class="desc">Stop flow</div><div style="font-size:8px;color:var(--success);margin-top:2px">UI Only</div></div>
+<div class="node-card" onclick="addNode('error')"><div class="icon">❌</div><div class="name">Error</div><div class="desc">Handle errors</div><div style="font-size:8px;color:var(--error);margin-top:2px">Error handling</div></div>
+<div class="node-card" onclick="addNode('retry')"><div class="icon">🔄</div><div class="name">Retry</div><div class="desc">Auto retry</div><div style="font-size:8px;color:var(--warning);margin-top:2px">Retry logic</div></div>
+<div class="node-card" onclick="addNode('webhook')"><div class="icon">🪝</div><div class="name">Webhook</div><div class="desc">HTTP trigger</div><div style="font-size:8px;color:#a29bfe;margin-top:2px">🌐 Server</div></div>
+</div>
+</div>
+
+<!-- Node Info Cards -->
+<div class="tpl-section">
+<h2>ℹ️ Node Information</h2>
+<div class="tpl-card" style="border-left:4px solid #667eea">
+<h3>☁️ Cloud AI Nodes</h3>
+<p style="margin-bottom:8px"><strong>Agent (Cloud AI)</strong> - Uses external APIs like OpenAI, Claude, Gemini</p>
+<p style="font-size:11px;color:var(--muted)">Requires: API key, internet connection. Paid per usage.</p>
+<p style="font-size:11px;color:var(--accent);margin-top:4px">Providers: MiMo (free), OpenRouter, OpenAI, Claude, Gemini, Custom</p>
+</div>
+<div class="tpl-card" style="border-left:4px solid #00b894">
+<h3>🏠 Local AI Nodes</h3>
+<p style="margin-bottom:8px"><strong>Local AI (Ollama)</strong> - Runs on your machine, no internet needed</p>
+<p style="font-size:11px;color:var(--muted)">Requires: Ollama installed, local model downloaded</p>
+<p style="font-size:11px;color:var(--success);margin-top:4px">Models: gemma4:e4b, qwen3.5:4b, qwen3.5:9b, gemma4:12b</p>
+</div>
+<div class="tpl-card" style="border-left:4px solid #fc8181">
+<h3>🌐 External API Nodes</h3>
+<p style="margin-bottom:8px"><strong>Database/HTTP API</strong> - Calls any REST API endpoint</p>
+<p style="font-size:11px;color:var(--muted)">Requires: API URL, may need API key</p>
+<p style="font-size:11px;color:var(--error);margin-top:4px">Supports: GET, POST, PUT, DELETE, PATCH</p>
 </div>
 </div>
 </div>
@@ -478,26 +504,136 @@ var retryConfig={maxRetries:3,retryDelay:1000};
 // ===== HAPTIC FEEDBACK =====
 function haptic(ms){if(navigator.vibrate)navigator.vibrate(ms||10)}
 
-// ===== NODE METADATA =====
+// ===== NODE METADATA (Detailed info for each node) =====
 var NODE_META={
-  start:{icon:'🚀',color:'#48bb78',label:'Start',desc:'Flow entry point'},
-  agent:{icon:'🤖',color:'#667eea',label:'AI Agent',desc:'Cloud AI reasoning'},
-  localai:{icon:'🧠',color:'#00b894',label:'Local AI',desc:'Ollama local LLM'},
-  prompt:{icon:'📝',color:'#ed8936',label:'Prompt',desc:'Template builder'},
-  search:{icon:'🔍',color:'#38b2ac',label:'Search',desc:'Web search'},
-  process:{icon:'⚙️',color:'#ed8936',label:'Process',desc:'Data transform'},
-  decision:{icon:'🔀',color:'#9f7aea',label:'Decision',desc:'Conditional branch'},
-  data:{icon:'📊',color:'#4fd1c5',label:'Data',desc:'Store/Load data'},
-  database:{icon:'🗄️',color:'#fc8181',label:'Database',desc:'HTTP API calls'},
-  imagegen:{icon:'🖼️',color:'#f6ad55',label:'ImageGen',desc:'Generate image'},
-  videogen:{icon:'🎬',color:'#fc8181',label:'VideoGen',desc:'Generate video'},
-  tts:{icon:'🔊',color:'#68d391',label:'TTS',desc:'Text to speech'},
-  metrics:{icon:'📊',color:'#63b3ed',label:'Metrics',desc:'Performance tracking'},
-  output:{icon:'📤',color:'#68d391',label:'Output',desc:'Show result'},
-  end:{icon:'🏁',color:'#fc8181',label:'End',desc:'Flow end'},
-  error:{icon:'❌',color:'#ff6b6b',label:'Error Handler',desc:'Handle errors'},
-  retry:{icon:'🔄',color:'#fdcb6e',label:'Retry',desc:'Retry with backoff'},
-  webhook:{icon:'🪝',color:'#a29bfe',label:'Webhook',desc:'HTTP trigger'}
+  start:{
+    icon:'🚀',color:'#48bb78',label:'Start',
+    desc:'Flow entry point',
+    details:'Sets initial input for the workflow',
+    service:'Local (no API)',
+    configHint:'Enter command/prompt to start with'
+  },
+  agent:{
+    icon:'🤖',color:'#667eea',label:'Cloud AI Agent',
+    desc:'Uses external AI APIs',
+    details:'Connect to OpenAI, Claude, Gemini, or custom API',
+    service:'Cloud API (OpenAI/Claude/Gemini/MiMo)',
+    configHint:'Set API key, model, and provider',
+    providers:['MiMo (free)','OpenRouter','OpenAI','Claude','Gemini','Custom API']
+  },
+  localai:{
+    icon:'🧠',color:'#00b894',label:'Local AI (Ollama)',
+    desc:'Runs on your machine',
+    details:'Uses Ollama for local LLM inference - no internet needed',
+    service:'Local Ollama (localhost:11434)',
+    configHint:'Select model: gemma4, qwen3.5, etc.',
+    models:['gemma4:e4b','qwen3.5:4b','qwen3.5:9b','gemma4:12b']
+  },
+  prompt:{
+    icon:'📝',color:'#ed8936',label:'Prompt Template',
+    desc:'Build prompt from template',
+    details:'Use {{input}} and {{command}} as placeholders',
+    service:'Local (no API)',
+    configHint:'Example: "Summarize this: {{input}}"'
+  },
+  search:{
+    icon:'🔍',color:'#38b2ac',label:'Web Search',
+    desc:'Search the internet',
+    details:'Find information from Wikipedia or web',
+    service:'Wikipedia API / DuckDuckGo',
+    configHint:'Select source: wikipedia or duckduckgo'
+  },
+  process:{
+    icon:'⚙️',color:'#ed8936',label:'Data Processor',
+    desc:'Transform text data',
+    details:'Uppercase, lowercase, trim, reverse, regex, base64',
+    service:'Local (no API)',
+    configHint:'Select operation to apply'
+  },
+  decision:{
+    icon:'🔀',color:'#9f7aea',label:'Decision Branch',
+    desc:'Conditional logic',
+    details:'Route flow based on condition (contains, equals, >, <, regex)',
+    service:'Local (no API)',
+    configHint:'Set field, operator, and value to check'
+  },
+  data:{
+    icon:'📊',color:'#4fd1c5',label:'Data Storage',
+    desc:'Store or load data',
+    details:'Save to localStorage or load saved data',
+    service:'Local Storage',
+    configHint:'Select: save or load data'
+  },
+  database:{
+    icon:'🗄️',color:'#fc8181',label:'HTTP API Call',
+    desc:'Call external APIs',
+    details:'Make HTTP requests to any REST API endpoint',
+    service:'External API (any URL)',
+    configHint:'Set URL, method (GET/POST), headers, body'
+  },
+  imagegen:{
+    icon:'🖼️',color:'#f6ad55',label:'Image Generator',
+    desc:'Generate images with AI',
+    details:'Create images from text prompts',
+    service:'AI Image API (DALL-E/Stable Diffusion)',
+    configHint:'Enter prompt and image dimensions'
+  },
+  videogen:{
+    icon:'🎬',color:'#fc8181',label:'Video Generator',
+    desc:'Generate videos with AI',
+    details:'Create videos from text prompts',
+    service:'AI Video API (Runway/Pika)',
+    configHint:'Enter prompt, duration, and dimensions'
+  },
+  tts:{
+    icon:'🔊',color:'#68d391',label:'Text-to-Speech',
+    desc:'Convert text to audio',
+    details:'Generate speech from text using AI voices',
+    service:'TTS API (OpenAI/ElevenLabs)',
+    configHint:'Enter text and select voice'
+  },
+  metrics:{
+    icon:'📊',color:'#63b3ed',label:'Performance Metrics',
+    desc:'Track AI model performance',
+    details:'Monitor response time, tokens, and quality',
+    service:'Local tracking',
+    configHint:'Select model to track'
+  },
+  output:{
+    icon:'📤',color:'#68d391',label:'Output Display',
+    desc:'Show results to user',
+    details:'Display final output with preview options',
+    service:'Local (UI only)',
+    configHint:'No configuration needed'
+  },
+  end:{
+    icon:'🏁',color:'#fc8181',label:'Flow End',
+    desc:'End point of workflow',
+    details:'Stops the flow execution',
+    service:'Local (UI only)',
+    configHint:'No configuration needed'
+  },
+  error:{
+    icon:'❌',color:'#ff6b6b',label:'Error Handler',
+    desc:'Handle errors gracefully',
+    details:'Catch errors and provide fallback behavior',
+    service:'Local (no API)',
+    configHint:'Select action: log, throw, or fallback'
+  },
+  retry:{
+    icon:'🔄',color:'#fdcb6e',label:'Retry Logic',
+    desc:'Retry failed operations',
+    details:'Automatically retry with exponential backoff',
+    service:'Local (no API)',
+    configHint:'Set max retries and delay'
+  },
+  webhook:{
+    icon:'🪝',color:'#a29bfe',label:'Webhook Trigger',
+    desc:'HTTP endpoint trigger',
+    details:'Receive HTTP requests to trigger workflow',
+    service:'Local Server (port 8889)',
+    configHint:'Set path: /webhook/myapp'
+  }
 };
 
 // ===== LOGGING =====
@@ -612,9 +748,38 @@ function drawNode(n){
   el.className='node';el.id='n-'+n.id;
   el.style.transform='translate('+n.x+'px,'+n.y+'px)';
   el.style.borderColor=m.color;
+  
+  // Build service info
+  var serviceInfo=m.service||'';
+  var configInfo='';
+  if(n.type==='agent'&&n.config){
+    configInfo=n.config.provider?n.config.provider:'';
+    if(n.config.model)configInfo+=' • '+n.config.model;
+  }else if(n.type==='localai'&&n.config){
+    configInfo=n.config.model||'gemma4:e4b';
+    configInfo+=' @ Ollama';
+  }else if(n.type==='database'&&n.config){
+    configInfo=n.config.method||'GET';
+    if(n.config.url)configInfo+=' • '+n.config.url.substring(0,20);
+  }else if(n.type==='decision'&&n.config){
+    configInfo=(n.config.operator||'contains')+' '+(n.config.value||'');
+  }else if(n.type==='process'&&n.config){
+    configInfo=n.config.operation||'uppercase';
+  }else if(n.type==='search'&&n.config){
+    configInfo=n.config.source||'wikipedia';
+  }
+  
+  // Node service badge color
+  var serviceColor='#6c5ce7';
+  if(serviceInfo.indexOf('Local')>=0||serviceInfo.indexOf('no API')>=0)serviceColor='#00b894';
+  else if(serviceInfo.indexOf('Cloud')>=0||serviceInfo.indexOf('API')>=0)serviceColor='#667eea';
+  else if(serviceInfo.indexOf('Ollama')>=0)serviceColor='#00b894';
+  
   el.innerHTML='<div class="node-port in" data-nid="'+n.id+'" data-dir="in"></div>'+
     '<div class="node-head"><span class="node-icon">'+m.icon+'</span><span class="node-title">'+n.title+'</span></div>'+
     '<div class="node-desc">'+n.desc+'</div>'+
+    (configInfo?'<div class="node-config" style="font-size:9px;color:var(--accent);margin-top:4px;padding:3px 6px;background:rgba(108,92,231,.1);border-radius:4px">'+configInfo+'</div>':'')+
+    '<div class="node-service" style="font-size:8px;color:var(--muted);margin-top:3px;opacity:0.7">'+serviceInfo+'</div>'+
     '<div class="node-port out" data-nid="'+n.id+'" data-dir="out"></div>';
   var startTouch={x:0,y:0},startNode={x:0,y:0},didDrag=false,tapTimer=null;
   el.addEventListener('touchstart',function(e){
