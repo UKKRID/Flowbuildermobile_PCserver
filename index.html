@@ -150,7 +150,7 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 
 <div class="connect-panel">
 <div class="connect-row">
-<input class="connect-input" id="serverInput" placeholder="Server IP:Port" value="10.5.50.209:8889">
+<input class="connect-input" id="serverInput" placeholder="Server IP:Port" value="192.168.0.101:8889">
 <button class="connect-btn" id="connectBtn" onclick="doConnect()">Connect</button>
 <button class="theme-toggle" id="themeBtn" onclick="toggleTheme()">🌙</button>
 </div>
@@ -408,7 +408,7 @@ function doConnect() {
   btn.disabled = true;
   document.getElementById('progress').classList.add('active');
   addLog('info', 'Connecting to ' + serverUrl);
-  fetch(serverUrl + '/api/status', {method:'GET',mode:'cors'})
+  fetch(serverUrl + '/api/status', {method:'GET',mode:'cors',signal:AbortSignal.timeout(8000)})
   .then(function(r) { return r.json(); })
   .then(function(d) {
     isConnected = true;
