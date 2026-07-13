@@ -1,0 +1,13 @@
+# Android build
+android/.gradle/
+android/app/build/
+android/build/
+*.apk
+
+# Node
+node_modules/
+package-lock.json
+
+# OS
+.DS_Store
+*.log
