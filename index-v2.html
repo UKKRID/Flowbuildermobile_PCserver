@@ -97,7 +97,7 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 #canvas{width:2000px;height:2000px;position:relative;transform-origin:0 0}
 
 /* Nodes */
-.node{position:absolute;background:linear-gradient(135deg,var(--card),var(--header-bg));border:2px solid var(--border);border-radius:12px;padding:12px;min-width:140px;max-width:180px;cursor:move;z-index:10;animation:slideIn .2s ease;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.node{position:absolute;background:linear-gradient(135deg,var(--card),var(--header-bg));border:2px solid var(--border);border-radius:12px;padding:12px;min-width:140px;max-width:180px;cursor:move;z-index:10;animation:slideIn .2s ease;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
 .node.dragging{opacity:0.8;z-index:100}
 .node-config{font-size:9px;color:var(--accent);margin-top:4px;padding:3px 6px;background:rgba(108,92,231,.1);border-radius:4px;word-break:break-all}
 .node-service{font-size:8px;color:var(--muted);margin-top:3px;opacity:0.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -110,7 +110,7 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 .node-desc{font-size:10px;color:var(--muted)}
 
 /* Node Ports - bigger for easy tap */
-.node-port{width:24px;height:24px;background:var(--accent);border:3px solid var(--bg);border-radius:50%;position:absolute;cursor:pointer;z-index:20;transition:all .15s ease}
+.node-port{width:24px;height:24px;background:var(--accent);border:3px solid var(--bg);border-radius:50%;position:absolute;cursor:pointer;z-index:20;transition:all .15s ease;touch-action:none}
 .node-port.in{top:-12px;left:50%;transform:translateX(-50%)}
 .node-port.out{bottom:-12px;left:50%;transform:translateX(-50%)}
 .node-port:hover,.node-port:active{transform:translateX(-50%) scale(1.3);background:var(--success);box-shadow:0 0 12px var(--success)}
@@ -859,6 +859,7 @@ function drawNode(n){
   },{passive:false});
 
   el.addEventListener('touchend',function(e){
+    if(e.target.classList.contains('node-port'))return;
     if(!dragging)openEditModal(n.id);
     dragging=false;
   });
@@ -1130,7 +1131,7 @@ function autoArrange(){
     ids.forEach(function(id,i){
       var n=nodes.find(function(x){return x.id===id});
       if(n){n.x=startX+i*180;n.y=baseY+Number(lvl)*200;
-        if(nodeEls[n.id])nodeEls[n.id].style.transform='translate('+n.x+'px,'+n.y+'px)'}
+        if(nodeEls[n.id]){nodeEls[n.id].style.left=n.x+'px';nodeEls[n.id].style.top=n.y+'px'}}
     });
   });
   rebuildConns();addLog('success','Auto-arranged nodes');saveToStorage();
