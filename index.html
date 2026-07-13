@@ -527,7 +527,7 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 <button class="modal-btn secondary" onclick="downloadOutputJSON()" style="flex:1">📄 .json</button>
 <button class="modal-btn secondary" onclick="downloadOutputCSV()" style="flex:1">📊 .csv</button>
 <button class="modal-btn secondary" onclick="downloadOutputHTML()" style="flex:1">🌐 .html</button>
-<button class="modal-btn primary" onclick="copyOutput()" style="flex:1">📋 Copy</button>
+<button class="modal-btn primary" onclick="copyOutput()" style="flex:2;font-size:14px;font-weight:700;padding:12px">📋 Copy ผลลัพธ์</button>
 <button class="modal-btn secondary" onclick="closeOutput()" style="flex:1">ปิด</button>
 </div>
 </div>
@@ -1572,8 +1572,31 @@ function renderMarkdown(text){
 }
 function closeOutput(){document.getElementById('outputModal').classList.remove('open');outputViewMode='raw'}
 function copyOutput(){
-  if(navigator.clipboard){navigator.clipboard.writeText(currentOutputContent).then(function(){showToast('✅ Copied');haptic(20)})}
-  else{var ta=document.createElement('textarea');ta.value=currentOutputContent;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();showToast('✅ Copied');haptic(20)}
+  if(navigator.clipboard){
+    navigator.clipboard.writeText(currentOutputContent).then(function(){
+      showToast('✅ คัดลอกผลลัพธ์แล้ว!');haptic(20);
+      addLog('success','Copied output to clipboard');
+    }).catch(function(){
+      fallbackCopy();
+    });
+  }else{
+    fallbackCopy();
+  }
+}
+function fallbackCopy(){
+  var ta=document.createElement('textarea');
+  ta.value=currentOutputContent;
+  ta.style.cssText='position:fixed;left:-9999px';
+  document.body.appendChild(ta);
+  ta.select();
+  try{
+    document.execCommand('copy');
+    showToast('✅ คัดลอกผลลัพธ์แล้ว!');haptic(20);
+    addLog('success','Copied output to clipboard');
+  }catch(e){
+    showToast('❌ คัดลอกไม่ได้');addLog('error','Copy failed');
+  }
+  document.body.removeChild(ta);
 }
 function downloadOutput(){
   var blob=new Blob([currentOutputContent],{type:'text/plain;charset=utf-8'});var url=URL.createObjectURL(blob);
