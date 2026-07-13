@@ -503,9 +503,10 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 </div>
 <div class="modal-body" id="modalBody" style="max-height:50vh;overflow-y:auto"><pre id="outputContent" style="font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word"></pre></div>
 <div class="modal-footer" style="flex-wrap:wrap;gap:6px">
-<button class="modal-btn secondary" onclick="downloadOutput()" style="flex:1">💾 บันทึก .txt</button>
-<button class="modal-btn secondary" onclick="downloadOutputJSON()" style="flex:1">📄 บันทึก .json</button>
-<button class="modal-btn secondary" onclick="downloadOutputHTML()" style="flex:1">🌐 บันทึก .html</button>
+<button class="modal-btn secondary" onclick="downloadOutput()" style="flex:1">💾 .txt</button>
+<button class="modal-btn secondary" onclick="downloadOutputJSON()" style="flex:1">📄 .json</button>
+<button class="modal-btn secondary" onclick="downloadOutputCSV()" style="flex:1">📊 .csv</button>
+<button class="modal-btn secondary" onclick="downloadOutputHTML()" style="flex:1">🌐 .html</button>
 <button class="modal-btn primary" onclick="copyOutput()" style="flex:1">📋 Copy</button>
 <button class="modal-btn secondary" onclick="closeOutput()" style="flex:1">ปิด</button>
 </div>
@@ -1460,6 +1461,44 @@ function downloadOutputHTML(){
   var blob=new Blob([html],{type:'text/html;charset=utf-8'});var url=URL.createObjectURL(blob);
   var a=document.createElement('a');a.href=url;a.download='output-'+Date.now()+'.html';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
   showToast('✅ บันทึก .html แล้ว');haptic(20);addLog('success','Downloaded output as .html');
+}
+function downloadOutputCSV(){
+  var csvContent='';var rows=[];
+  // Try to parse as JSON array
+  try{
+    var data=JSON.parse(currentOutputContent);
+    if(Array.isArray(data)){
+      // Array of objects
+      if(data.length>0){
+        var headers=Object.keys(data[0]);
+        rows.push(headers.join(','));
+        data.forEach(function(row){
+          rows.push(headers.map(function(h){return '"'+String(row[h]||'').replace(/"/g,'""')+'"'}).join(','));
+        });
+      }
+    }else if(typeof data==='object'){
+      // Single object - key:value pairs
+      rows.push('Key,Value');
+      Object.keys(data).forEach(function(k){
+        var v=typeof data[k]==='object'?JSON.stringify(data[k]):String(data[k]);
+        rows.push('"'+k+'","'+v.replace(/"/g,'""')+'"');
+      });
+    }else{
+      rows.push('Value');rows.push('"'+String(data).replace(/"/g,'""')+'"');
+    }
+  }catch(e){
+    // Plain text - split by lines
+    rows.push('Line,Content');
+    currentOutputContent.split('\n').forEach(function(line,i){
+      rows.push((i+1)+',"'+line.replace(/"/g,'""')+'"');
+    });
+  }
+  csvContent=rows.join('\n');
+  // Add BOM for Thai support
+  var bom=new Uint8Array([0xEF,0xBB,0xBF]);
+  var blob=new Blob([bom,csvContent],{type:'text/csv;charset=utf-8'});var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');a.href=url;a.download='output-'+Date.now()+'.csv';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+  showToast('✅ บันทึก .csv แล้ว');haptic(20);addLog('success','Downloaded output as CSV ('+rows.length+' rows)');
 }
 
 // ===== EXECUTION HISTORY =====
