@@ -1146,10 +1146,9 @@ function executeNode(nid2,ctx,retryCount){
     })}catch(e){setRunning(nid2,false);var pi=executionPath.indexOf(nid2);if(pi!==-1)executionPath.splice(pi,1);reject(e)}
   });
 }
-function executeChain(ids,idx){if(idx>=ids.length)return Promise.resolve();return executeNode(ids[idx],ctx,0).then(function(){return executeChain(ids,idx+1)})}
+function executeChain(ids,ctx,idx){if(idx>=ids.length)return Promise.resolve();return executeNode(ids[idx],ctx,0).then(function(){return executeChain(ids,ctx,idx+1)})}
 
-// Fix executeChain to use ctx properly
-var ctx;
+// Fix executeChain - ctx is passed from parent scope
 function processNode(n,ctx){
   return new Promise(function(resolve,reject){
     var c=n.config||{};
