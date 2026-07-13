@@ -8,6 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0f1117">
 <meta name="apple-mobile-web-app-title" content="FlowBuilder">
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 <link rel="manifest" href="manifest.json">
 <title>FlowBuilder v2.0</title>
 <style>
@@ -255,12 +256,31 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 <!-- Connect Panel -->
 <div class="connect-panel">
 <div class="connect-row">
+<button class="connect-btn" id="scanBtn" onclick="openQRScanner()" style="background:var(--success);font-size:18px;padding:12px" title="Scan QR Code">📷</button>
 <input class="connect-input" id="serverInput" placeholder="Server IP:Port" value="192.168.0.101:8890" inputmode="url" autocorrect="off" autocapitalize="off">
 <button class="connect-btn" id="connectBtn" onclick="doConnect()">Connect</button>
 <button class="theme-toggle" id="themeBtn" onclick="toggleTheme()">🌙</button>
 </div>
 <div class="header-row2">
 <select class="model-select" id="modelSelect"><option value="">-- Select Model --</option></select>
+</div>
+</div>
+
+<!-- QR Scanner Modal -->
+<div class="modal-overlay" id="qrModal">
+<div class="modal" style="max-height:80vh">
+<div class="modal-header">
+<h3>📷 Scan QR Code</h3>
+<button class="modal-close" onclick="closeQRScanner()">×</button>
+</div>
+<div class="modal-body" style="text-align:center;padding:20px">
+<video id="qrVideo" style="width:100%;max-width:300px;border-radius:12px;background:#000"></video>
+<div id="qrStatus" style="margin-top:12px;font-size:13px;color:var(--muted)">กำลังเปิดกล้อง...</div>
+<canvas id="qrCanvas" style="display:none"></canvas>
+</div>
+<div class="modal-footer">
+<button class="modal-btn secondary" onclick="closeQRScanner()">ปิด</button>
+</div>
 </div>
 </div>
 
@@ -752,7 +772,78 @@ function doConnect(){
     addLog('error','Connection failed: '+err.message);haptic(100);
   });
 }
-document.getElementById('modelSelect').addEventListener('change',function(){selectedModel=this.value});
+
+// ===== QR SCANNER =====
+var qrStream=null,qrScanning=false;
+function openQRScanner(){
+  document.getElementById('qrModal').classList.add('open');
+  document.getElementById('qrStatus').textContent='กำลังเปิดกล้อง...';
+  haptic(10);
+  
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    document.getElementById('qrStatus').textContent='กล้องไม่รองรับ';
+    addLog('error','Camera not supported');return;
+  }
+  
+  navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})
+  .then(function(stream){
+    qrStream=stream;
+    var video=document.getElementById('qrVideo');
+    video.srcObject=stream;video.play();
+    qrScanning=true;
+    scanQRCode();
+    addLog('info','QR Scanner opened');
+  })
+  .catch(function(err){
+    document.getElementById('qrStatus').textContent='เปิดกล้องไม่ได้: '+err.message;
+    addLog('error','Camera error: '+err.message);
+  });
+}
+
+function scanQRCode(){
+  if(!qrScanning)return;
+  var video=document.getElementById('qrVideo');
+  var canvas=document.getElementById('qrCanvas');
+  var ctx=canvas.getContext('2d');
+  
+  if(video.readyState===video.HAVE_ENOUGH_DATA){
+    canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+    ctx.drawImage(video,0,0,canvas.width,canvas.height);
+    
+    try{
+      var imageData=ctx.getImageData(0,0,canvas.width,canvas.height);
+      var code=jsQR(imageData.data,imageData.width,imageData.height,{inversion:'dont-invert'});
+      
+      if(code&&code.data){
+        var url=code.data;
+        if(url.indexOf('http')===0){
+          document.getElementById('serverInput').value=url.replace('http://','').replace('https://','');
+          document.getElementById('qrStatus').textContent='✅ Found: '+url;
+          addLog('success','QR scanned: '+url);
+          haptic(50);
+          closeQRScanner();
+          setTimeout(doConnect,300);
+        }else{
+          document.getElementById('qrStatus').textContent='QR ไม่ใช่ URL';
+        }
+      }else{
+        document.getElementById('qrStatus').textContent='กำลังสแกน... ขยับกล้องช้าๆ';
+      }
+    }catch(e){}
+  }
+  requestAnimationFrame(scanQRCode);
+}
+
+function closeQRScanner(){
+  qrScanning=false;
+  if(qrStream){
+    qrStream.getTracks().forEach(function(t){t.stop()});
+    qrStream=null;
+  }
+  var video=document.getElementById('qrVideo');
+  video.srcObject=null;
+  document.getElementById('qrModal').classList.remove('open');
+}
 
 // ===== CANVAS OPERATIONS =====
 function addNode(type){

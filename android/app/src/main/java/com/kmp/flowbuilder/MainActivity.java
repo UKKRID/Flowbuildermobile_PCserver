@@ -1,10 +1,14 @@
 package com.kmp.flowbuilder;
 
+import android.Manifest;
 import android.app.Activity;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -12,6 +16,7 @@ import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
     private WebView webView;
+    private static final int CAMERA_PERMISSION_CODE = 100;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -39,8 +44,21 @@ public class MainActivity extends Activity {
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
         
-        // Chrome client for console and fullscreen
-        webView.setWebChromeClient(new WebChromeClient());
+        // Enable mixed content (HTTP + HTTPS)
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        
+        // Chrome client for console and camera permissions
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        request.grant(request.getResources());
+                    }
+                });
+            }
+        });
         
         // WebView client to keep navigation in app
         webView.setWebViewClient(new WebViewClient() {
@@ -51,11 +69,22 @@ public class MainActivity extends Activity {
             }
         });
         
+        // Request camera permission
+        requestCameraPermission();
+        
         // Hide system UI
         hideSystemUI();
         
         // Load the web app
         webView.loadUrl("file:///android_asset/index.html");
+    }
+    
+    private void requestCameraPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.CAMERA}, CAMERA_PERMISSION_CODE);
+            }
+        }
     }
     
     private void hideSystemUI() {

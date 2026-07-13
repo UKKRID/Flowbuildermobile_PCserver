@@ -2,160 +2,285 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>FlowBuilder v1.1</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f1117">
+<meta name="apple-mobile-web-app-title" content="FlowBuilder">
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+<link rel="manifest" href="manifest.json">
+<title>FlowBuilder v2.0</title>
 <style>
-*{margin:0;padding:0;box-sizing:border-box}
-body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column;transition:background .3s,color .3s}
-:root{--bg:#0f1117;--card:#1e2030;--border:#2a2d3e;--accent:#6c5ce7;--text:#e4e6f0;--muted:#8b8fa8;--subtle:#5c5f77;--input-bg:#0f1117;--header-bg:#161822}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{height:100%;overflow:hidden}
+body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:var(--text);height:100%;height:100dvh;display:flex;flex-direction:column;transition:background .3s,color .3s;overflow:hidden;position:fixed;width:100%}
+
+/* Android Safe Areas */
+:root{
+  --bg:#0f1117;--card:#1e2030;--border:#2a2d3e;--accent:#6c5ce7;--text:#e4e6f0;--muted:#8b8fa8;--subtle:#5c5f77;--input-bg:#0f1117;--header-bg:#161822;--success:#00b894;--warning:#fdcb6e;--error:#ff6b6b;
+  --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);
+}
 .light{--bg:#f0f2f5;--card:#ffffff;--border:#d1d5db;--accent:#6c5ce7;--text:#1a1a2e;--muted:#6b7280;--subtle:#9ca3af;--input-bg:#f9fafb;--header-bg:#ffffff}
-.header{background:var(--header-bg);padding:10px 16px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border);z-index:100;flex-wrap:wrap}
-.header h1{font-size:14px;font-weight:700;white-space:nowrap}
+
+/* Header with safe area */
+.header{background:var(--header-bg);padding:calc(8px + var(--sat)) 16px 8px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border);z-index:100;flex-wrap:wrap;min-height:56px}
+.header h1{font-size:16px;font-weight:700;white-space:nowrap}
 .status{display:flex;align-items:center;gap:4px;font-size:11px;margin-left:auto}
-.status-dot{width:8px;height:8px;border-radius:50%}
-.status-dot.online{background:#00b894;box-shadow:0 0 8px #00b894;animation:pulse 2s infinite}
-.status-dot.offline{background:#ff6b6b}
-.status-dot.connecting{background:#fdcb6e;animation:blink .5s infinite}
+.status-dot{width:10px;height:10px;border-radius:50%}
+.status-dot.online{background:var(--success);box-shadow:0 0 8px var(--success);animation:pulse 2s infinite}
+.status-dot.offline{background:var(--error)}
+.status-dot.connecting{background:var(--warning);animation:blink .5s infinite}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.6}}
 @keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
-@keyframes slideIn{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
+@keyframes slideIn{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:scale(1)}}
 @keyframes bounce{0%,80%,100%{transform:scale(.6);opacity:.4}40%{transform:scale(1);opacity:1}}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes dashMove{to{stroke-dashoffset:-20}}
+@keyframes nodeGlow{0%,100%{box-shadow:0 0 5px var(--success)}50%{box-shadow:0 0 20px var(--success),0 0 30px var(--success)}}
+@keyframes nodeError{0%,100%{box-shadow:0 0 5px var(--error)}50%{box-shadow:0 0 20px var(--error)}}
+@keyframes progressAnim{0%{transform:translateX(-100%) scaleX(.7)}100%{transform:translateX(100%) scaleX(.7)}}
+@keyframes slideUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+/* Connect Panel */
 .connect-panel{background:var(--header-bg);padding:8px 16px;border-bottom:1px solid var(--border)}
-.connect-row{display:flex;gap:6px;align-items:center}
-.connect-input{flex:1;background:var(--input-bg);border:1px solid var(--border);border-radius:8px;padding:8px;color:var(--text);font-size:12px}
-.connect-btn{background:var(--accent);color:white;border:none;border-radius:8px;padding:8px 12px;font-size:12px;font-weight:600;cursor:pointer}
-.connect-btn:active{opacity:.8}
+.connect-row{display:flex;gap:8px;align-items:center}
+.connect-input{flex:1;background:var(--input-bg);border:1px solid var(--border);border-radius:12px;padding:12px 14px;color:var(--text);font-size:14px;min-height:48px}
+.connect-btn{background:var(--accent);color:white;border:none;border-radius:12px;padding:12px 16px;font-size:14px;font-weight:600;cursor:pointer;min-height:48px;min-width:48px}
+.connect-btn:active{opacity:.8;transform:scale(.97)}
 .connect-btn:disabled{background:var(--subtle)}
-.model-select{width:100%;background:var(--input-bg);border:1px solid var(--border);border-radius:8px;padding:8px;color:var(--text);font-size:12px;margin-top:6px;appearance:auto}
-.header-row2{display:flex;gap:6px;align-items:center;width:100%;margin-top:6px}
-.theme-toggle{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-size:14px;cursor:pointer;color:var(--text)}
-.bottom-nav{position:fixed;bottom:0;left:0;right:0;background:var(--header-bg);border-top:1px solid var(--border);display:flex;z-index:100}
-.nav-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0;color:var(--muted);cursor:pointer;transition:color .2s}
+.model-select{width:100%;background:var(--input-bg);border:1px solid var(--border);border-radius:12px;padding:12px;color:var(--text);font-size:14px;margin-top:8px;appearance:auto;min-height:48px}
+.header-row2{display:flex;gap:8px;align-items:center;width:100%;margin-top:8px}
+.theme-toggle{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:8px 12px;font-size:18px;cursor:pointer;color:var(--text);min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center}
+
+/* Bottom Navigation - Android Material Design */
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;background:var(--header-bg);border-top:1px solid var(--border);display:flex;z-index:100;padding-bottom:var(--sab)}
+.nav-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 0 8px;color:var(--muted);cursor:pointer;transition:all .2s;min-height:56px;position:relative}
 .nav-item.active{color:var(--accent)}
-.nav-item .icon{font-size:18px}
-.nav-item .label{font-size:9px;font-weight:600}
-.page{display:none;flex:1;overflow-y:auto;padding-bottom:70px}
-.page.active{display:block}
+.nav-item.active::before{content:'';position:absolute;top:4px;width:32px;height:32px;background:rgba(108,92,231,.15);border-radius:16px}
+.nav-item .icon{font-size:22px;z-index:1;position:relative}
+.nav-item .label{font-size:11px;font-weight:600;z-index:1;position:relative}
+
+/* Pages */
+.page{display:none;flex:1;overflow-y:auto;padding-bottom:calc(64px + var(--sab));-webkit-overflow-scrolling:touch}
+.page.active{display:flex;flex-direction:column}
+
+/* Templates */
 .tpl-section{padding:12px 16px}
 .tpl-section h2{font-size:13px;color:var(--accent);margin-bottom:10px;text-transform:uppercase;letter-spacing:1px}
-.tpl-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:10px;cursor:pointer;transition:all .2s}
-.tpl-card:active{border-color:var(--accent);transform:scale(.98)}
-.tpl-card h3{font-size:13px;margin-bottom:3px;display:flex;align-items:center;gap:6px}
-.tpl-card p{font-size:11px;color:var(--muted)}
-.tpl-badge{font-size:9px;padding:2px 6px;border-radius:8px;background:var(--accent);color:white;white-space:nowrap}
-.tpl-badge.green{background:#00b894}
+.tpl-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:10px;cursor:pointer;transition:all .15s;min-height:56px}
+.tpl-card:active{border-color:var(--accent);transform:scale(.98);background:rgba(108,92,231,.05)}
+.tpl-card h3{font-size:14px;margin-bottom:4px;display:flex;align-items:center;gap:8px}
+.tpl-card p{font-size:12px;color:var(--muted)}
+.tpl-badge{font-size:10px;padding:3px 8px;border-radius:10px;background:var(--accent);color:white;white-space:nowrap}
+.tpl-badge.green{background:var(--success)}
+.tpl-badge.orange{background:var(--warning);color:#000}
+
+/* Nodes Palette */
 .nodes-section{padding:12px 16px}
 .nodes-section h2{font-size:13px;color:var(--accent);margin-bottom:10px}
-.node-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.node-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px 6px;text-align:center;cursor:pointer;transition:all .2s}
-.node-card:active{border-color:var(--accent);transform:scale(.95)}
-.node-card .icon{font-size:24px;margin-bottom:4px}
-.node-card .name{font-size:10px;font-weight:600}
-.node-card .desc{font-size:8px;color:var(--muted);margin-top:2px}
+.node-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.node-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 8px;text-align:center;cursor:pointer;transition:all .15s;min-height:80px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.node-card:active{border-color:var(--accent);transform:scale(.95);background:rgba(108,92,231,.05)}
+.node-card .icon{font-size:28px;margin-bottom:6px}
+.node-card .name{font-size:11px;font-weight:600}
+.node-card .desc{font-size:9px;color:var(--muted);margin-top:2px}
+
+/* Canvas */
 #canvasPage{padding:0;position:relative}
-.canvas-toolbar{position:fixed;bottom:70px;left:12px;right:12px;display:flex;gap:6px;z-index:90}
-.toolbar-btn{flex:1;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:8px 4px;color:var(--text);font-size:11px;font-weight:600;cursor:pointer;text-align:center}
-.toolbar-btn:active{background:var(--accent)}
-.toolbar-btn.accent{background:var(--accent);border-color:var(--accent)}
-.canvas-area{width:100%;height:100%;overflow:auto;position:relative;background-image:radial-gradient(circle,var(--border) 1px,transparent 1px);background-size:20px 20px}
-#canvas{width:2000px;height:2000px;position:absolute;transform-origin:0 0}
-.node{position:absolute;background:linear-gradient(135deg,var(--card),var(--header-bg));border:2px solid var(--border);border-radius:10px;padding:10px;min-width:110px;cursor:move;z-index:10;animation:slideIn .2s ease;touch-action:none}
+.canvas-toolbar{position:fixed;bottom:calc(64px + var(--sab));left:12px;right:12px;display:flex;gap:8px;z-index:90;align-items:center}
+.toolbar-btn{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 8px;color:var(--text);font-size:12px;font-weight:600;cursor:pointer;text-align:center;min-height:48px;display:flex;align-items:center;justify-content:center;gap:4px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.toolbar-btn:active{background:var(--accent);transform:scale(.95)}
+.toolbar-btn.accent{background:linear-gradient(135deg,var(--accent),#5a4bd1);border-color:var(--accent);color:white;box-shadow:0 4px 12px rgba(108,92,231,.4)}
+.toolbar-btn.accent:active{background:linear-gradient(135deg,#5a4bd1,var(--accent))}
+.toolbar-btn.danger{background:var(--error);border-color:var(--error);color:white;box-shadow:0 4px 12px rgba(255,107,107,.4)}
+.canvas-area{width:100%;height:100%;overflow:auto;position:relative;background-image:radial-gradient(circle,var(--border) 1px,transparent 1px);background-size:20px 20px;-webkit-overflow-scrolling:touch}
+#canvas{width:2000px;height:2000px;position:relative;transform-origin:0 0}
+
+/* Nodes */
+.node{position:absolute;background:linear-gradient(135deg,var(--card),var(--header-bg));border:2px solid var(--border);border-radius:12px;padding:12px;min-width:140px;max-width:180px;cursor:move;z-index:10;animation:slideIn .2s ease;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+.node.dragging{opacity:0.8;z-index:100}
+.node-config{font-size:9px;color:var(--accent);margin-top:4px;padding:3px 6px;background:rgba(108,92,231,.1);border-radius:4px;word-break:break-all}
+.node-service{font-size:8px;color:var(--muted);margin-top:3px;opacity:0.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .node:active{box-shadow:0 0 0 2px var(--accent)}
-.node.running{box-shadow:0 0 12px var(--accent);animation:pulse 1s infinite}
-.node-head{display:flex;align-items:center;gap:5px;margin-bottom:4px}
-.node-icon{font-size:18px}
-.node-title{font-size:11px;font-weight:700}
-.node-desc{font-size:9px;color:var(--muted)}
-.node-port{width:12px;height:12px;background:var(--accent);border:2px solid var(--bg);border-radius:50%;position:absolute;cursor:crosshair;z-index:15}
-.node-port.in{top:-6px;left:50%;transform:translateX(-50%)}
-.node-port.out{bottom:-6px;left:50%;transform:translateX(-50%)}
-.node-port.connecting{animation:spin .5s infinite;background:#fdcb6e}
-.chat-area{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;padding-bottom:70px}
-.chat-empty{text-align:center;color:var(--subtle);padding:40px 20px}
-.msg{max-width:82%;padding:10px;border-radius:12px;font-size:13px;line-height:1.5;word-break:break-word;animation:slideIn .2s ease}
+.node.running{box-shadow:0 0 12px var(--accent);animation:nodeGlow 1s infinite;border-color:var(--success)!important}
+.node.error{border-color:var(--error)!important;animation:nodeError .5s ease}
+.node-head{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+.node-icon{font-size:20px}
+.node-title{font-size:12px;font-weight:700}
+.node-desc{font-size:10px;color:var(--muted)}
+
+/* Node Ports - bigger for easy tap */
+.node-port{width:24px;height:24px;background:var(--accent);border:3px solid var(--bg);border-radius:50%;position:absolute;cursor:pointer;z-index:20;transition:all .15s ease;touch-action:none}
+.node-port.in{top:-12px;left:50%;transform:translateX(-50%)}
+.node-port.out{bottom:-12px;left:50%;transform:translateX(-50%)}
+.node-port:hover,.node-port:active{transform:translateX(-50%) scale(1.3);background:var(--success);box-shadow:0 0 12px var(--success)}
+.node-port.connecting{animation:spin .5s infinite;background:var(--warning);box-shadow:0 0 15px var(--warning)}
+.node-port.connected{background:var(--success);box-shadow:0 0 8px var(--success)}
+.node-port.error{background:var(--error)}
+
+/* Port highlight when in connect mode */
+.canvas-area.connecting .node-port.in{animation:pulse 1s infinite;box-shadow:0 0 10px var(--accent)}
+.canvas-area.connecting .node{cursor:default}
+
+/* Chat */
+.chat-area{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;padding-bottom:calc(70px + var(--sab));-webkit-overflow-scrolling:touch}
+.chat-empty{text-align:center;color:var(--subtle);padding:60px 20px}
+.msg{max-width:85%;padding:12px 14px;border-radius:16px;font-size:14px;line-height:1.5;word-break:break-word;animation:slideIn .2s ease}
 .msg.user{align-self:flex-end;background:var(--accent);color:white;border-bottom-right-radius:4px}
 .msg.assistant{align-self:flex-start;background:var(--card);border:1px solid var(--border);border-bottom-left-radius:4px;cursor:pointer}
-.msg.error{align-self:flex-start;background:rgba(255,107,107,.15);border:1px solid #ff6b6b}
-.msg-time{font-size:9px;color:var(--subtle);margin-top:4px}
-.msg.user .msg-time{color:rgba(255,255,255,.5)}
-.thinking{display:flex;gap:4px;padding:12px;align-self:flex-start}
-.thinking span{width:8px;height:8px;background:var(--accent);border-radius:50%;animation:bounce 1.4s infinite ease-in-out}
+.msg.assistant:active{opacity:.9}
+.msg.error{align-self:flex-start;background:rgba(255,107,107,.15);border:1px solid var(--error)}
+.msg-time{font-size:10px;color:var(--subtle);margin-top:6px}
+.msg.user .msg-time{color:rgba(255,255,255,.6)}
+.thinking{display:flex;gap:6px;padding:16px;align-self:flex-start}
+.thinking span{width:10px;height:10px;background:var(--accent);border-radius:50%;animation:bounce 1.4s infinite ease-in-out}
 .thinking span:nth-child(1){animation-delay:0s}
 .thinking span:nth-child(2){animation-delay:.2s}
 .thinking span:nth-child(3){animation-delay:.4s}
-.input-area{background:var(--header-bg);padding:8px 12px;border-top:1px solid var(--border);display:flex;gap:6px;position:fixed;bottom:60px;left:0;right:0;z-index:90}
-.chat-input{flex:1;background:var(--input-bg);border:1px solid var(--border);border-radius:20px;padding:8px 14px;color:var(--text);font-size:13px;outline:none}
+.input-area{background:var(--header-bg);padding:10px 12px;border-top:1px solid var(--border);display:flex;gap:8px;position:fixed;bottom:calc(60px + var(--sab));left:0;right:0;z-index:90}
+.chat-input{flex:1;background:var(--input-bg);border:1px solid var(--border);border-radius:24px;padding:12px 16px;color:var(--text);font-size:15px;outline:none;min-height:48px}
 .chat-input:focus{border-color:var(--accent)}
-.send-btn{background:var(--accent);color:white;border:none;border-radius:50%;width:40px;height:40px;font-size:16px;cursor:pointer}
+.send-btn{background:var(--accent);color:white;border:none;border-radius:50%;width:48px;height:48px;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.send-btn:active{transform:scale(.95)}
 .send-btn:disabled{background:var(--subtle)}
-.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:200}
-.modal-overlay.open{display:flex;align-items:center;justify-content:center}
-.modal{background:var(--header-bg);border-radius:14px;width:92%;max-width:480px;max-height:85vh;display:flex;flex-direction:column;overflow:hidden}
-.modal-header{padding:14px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
-.modal-header h3{font-size:14px}
-.modal-close{background:none;border:none;color:var(--muted);font-size:22px;cursor:pointer;padding:4px 8px}
-.modal-body{flex:1;overflow-y:auto;padding:14px}
-.modal-body pre{background:var(--input-bg);padding:10px;border-radius:6px;overflow-x:auto;font-size:11px;white-space:pre-wrap;word-break:break-word}
-.modal-footer{padding:10px 14px;border-top:1px solid var(--border);display:flex;gap:6px}
-.modal-btn{flex:1;padding:9px;border:none;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer}
+
+/* Modals - Mobile optimized */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:200;padding:var(--sat) var(--sar) var(--sab) var(--sal)}
+.modal-overlay.open{display:flex;align-items:flex-end;justify-content:center}
+.modal{background:var(--header-bg);border-radius:20px 20px 0 0;width:100%;max-width:480px;max-height:90vh;display:flex;flex-direction:column;overflow:hidden;animation:slideUp .3s ease}
+.modal-header{padding:16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.modal-header h3{font-size:16px;font-weight:700}
+.modal-close{background:none;border:none;color:var(--muted);font-size:28px;cursor:pointer;padding:8px;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center}
+.modal-body{flex:1;overflow-y:auto;padding:16px;-webkit-overflow-scrolling:touch}
+.modal-body pre{background:var(--input-bg);padding:12px;border-radius:8px;overflow-x:auto;font-size:12px;white-space:pre-wrap;word-break:break-word;line-height:1.5}
+.modal-footer{padding:12px 16px calc(12px + var(--sab));border-top:1px solid var(--border);display:flex;gap:8px}
+.modal-btn{flex:1;padding:14px;border:none;border-radius:12px;font-size:14px;font-weight:600;cursor:pointer;min-height:48px;display:flex;align-items:center;justify-content:center;gap:6px}
+.modal-btn:active{transform:scale(.97)}
 .modal-btn.primary{background:var(--accent);color:white}
 .modal-btn.secondary{background:var(--card);color:var(--muted);border:1px solid var(--border)}
+.modal-btn.danger{background:var(--error);color:white}
+
+/* Progress */
 .progress{position:fixed;top:0;left:0;right:0;height:3px;background:var(--accent);z-index:200;transform:scaleX(0);transform-origin:left;transition:transform .3s}
 .progress.active{transform:scaleX(.7);animation:progressAnim 1.5s infinite}
-@keyframes progressAnim{0%{transform:translateX(-100%) scaleX(.7)}100%{transform:translateX(100%) scaleX(.7)}}
-.exec-status{position:fixed;top:110px;left:16px;right:16px;background:var(--bg2);border:1px solid var(--accent);border-radius:12px;padding:12px 16px;z-index:95;animation:slideUp .3s ease;box-shadow:0 4px 20px rgba(108,92,231,0.3)}
-@keyframes slideUp{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:translateY(0)}}
-.exec-header{display:flex;align-items:center;gap:8px;margin-bottom:8px}
-.exec-header span{font-size:13px;font-weight:600}
-.exec-detail{font-size:11px;color:var(--text2);font-family:monospace;max-height:80px;overflow-y:auto;background:var(--bg);padding:8px;border-radius:8px;margin-bottom:8px;white-space:pre-wrap}
-.exec-progress{height:4px;background:var(--bg);border-radius:2px;overflow:hidden}
-.exec-progress-bar{height:100%;background:var(--accent);border-radius:2px;transition:width .3s;width:0%}
-.spinner-sm{width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;display:inline-block}
-@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
-.node.running{animation:nodeGlow 1s infinite;border-color:var(--success)!important}
-@keyframes nodeGlow{0%,100%{box-shadow:0 0 5px var(--success)}50%{box-shadow:0 0 20px var(--success),0 0 30px var(--success)}}
-.log-panel{position:fixed;bottom:60px;left:0;right:0;background:rgba(10,11,15,.95);border-top:1px solid var(--border);z-index:85;max-height:200px;display:none;backdrop-filter:blur(10px)}
+
+/* Execution Status */
+.exec-status{position:fixed;top:calc(100px + var(--sat));left:12px;right:12px;background:var(--card);border:1px solid var(--accent);border-radius:14px;padding:14px 16px;z-index:95;animation:slideUp .3s ease;box-shadow:0 4px 20px rgba(108,92,231,0.3)}
+.exec-header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.exec-header span{font-size:14px;font-weight:600}
+.exec-detail{font-size:12px;color:var(--muted);font-family:monospace;max-height:100px;overflow-y:auto;background:var(--input-bg);padding:10px;border-radius:8px;margin-bottom:10px;white-space:pre-wrap;-webkit-overflow-scrolling:touch}
+.exec-progress{height:6px;background:var(--border);border-radius:3px;overflow:hidden}
+.exec-progress-bar{height:100%;background:var(--accent);border-radius:3px;transition:width .3s;width:0%}
+.spinner-sm{width:18px;height:18px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;display:inline-block}
+
+/* Log Panel */
+.log-panel{position:fixed;bottom:calc(60px + var(--sab));left:0;right:0;background:rgba(15,17,23,.97);border-top:1px solid var(--border);z-index:85;max-height:250px;display:none;backdrop-filter:blur(10px)}
 .log-panel.open{display:block}
-.log-header{padding:6px 14px;background:var(--header-bg);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;cursor:pointer}
-.log-body{max-height:150px;overflow-y:auto;padding:6px;font-size:10px;font-family:monospace}
-.log-item{padding:3px 6px;margin-bottom:2px;border-radius:4px;display:flex;gap:6px}
+.log-header{padding:10px 16px;background:var(--header-bg);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;cursor:pointer;min-height:44px;align-items:center}
+.log-body{max-height:180px;overflow-y:auto;padding:8px;font-size:11px;font-family:monospace;-webkit-overflow-scrolling:touch}
+.log-item{padding:6px 8px;margin-bottom:4px;border-radius:6px;display:flex;gap:8px}
 .log-item.info{background:rgba(116,185,255,.08)}
 .log-item.success{background:rgba(0,184,148,.08)}
 .log-item.error{background:rgba(255,107,107,.08)}
 .log-item.warning{background:rgba(253,203,110,.08)}
 .log-time{color:var(--subtle);white-space:nowrap}
 .log-msg{color:var(--muted)}
-.log-item.error .log-msg{color:#ff6b6b}
-.log-item.warning .log-msg{color:#fdcb6e}
-.toast{position:fixed;top:60px;left:50%;transform:translateX(-50%);background:var(--accent);color:white;padding:8px 16px;border-radius:8px;font-size:12px;font-weight:600;z-index:300;animation:slideIn .3s ease;pointer-events:none}
-.config-field{margin-bottom:10px}
-.config-field label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px;font-weight:600}
-.config-field input,.config-field select,.config-field textarea{width:100%;background:var(--input-bg);border:1px solid var(--border);border-radius:6px;padding:7px;color:var(--text);font-size:12px}
-.config-field textarea{min-height:60px;resize:vertical;font-family:monospace}
-.html-preview{width:100%;height:300px;border:1px solid var(--border);border-radius:6px;margin-top:10px;background:white}
+.log-item.error .log-msg{color:var(--error)}
+.log-item.warning .msg{color:var(--warning)}
+
+/* Toast */
+.toast{position:fixed;top:calc(70px + var(--sat));left:50%;transform:translateX(-50%);background:var(--accent);color:white;padding:12px 20px;border-radius:12px;font-size:13px;font-weight:600;z-index:300;animation:slideIn .3s ease;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+
+/* Config Fields */
+.config-field{margin-bottom:12px}
+.config-field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:600}
+.config-field input,.config-field select,.config-field textarea{width:100%;background:var(--input-bg);border:1px solid var(--border);border-radius:10px;padding:12px;color:var(--text);font-size:14px;min-height:48px}
+.config-field textarea{min-height:80px;resize:vertical;font-family:monospace}
+
+/* Validation */
+.validation-error{background:rgba(255,107,107,.1);border:1px solid var(--error);border-radius:10px;padding:12px;margin:12px 16px;font-size:12px;color:var(--error)}
+.validation-success{background:rgba(0,184,148,.1);border:1px solid var(--success);border-radius:10px;padding:12px;margin:12px 16px;font-size:12px;color:var(--success)}
+
+/* History */
+.history-item{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:10px;cursor:pointer}
+.history-item:active{border-color:var(--accent);transform:scale(.98)}
+.history-item h4{font-size:13px;margin-bottom:4px}
+.history-item p{font-size:11px;color:var(--muted)}
+.history-item .time{font-size:10px;color:var(--subtle);margin-top:4px}
+
+/* View Mode Buttons */
+.view-mode-btn.active{background:var(--accent)!important;color:white!important;border-color:var(--accent)!important}
+
+/* HTML Preview */
+.html-preview{width:100%;height:400px;border:1px solid var(--border);border-radius:10px;margin-top:12px;background:white}
+
+/* Pull to refresh indicator */
+.ptr-indicator{text-align:center;padding:10px;color:var(--muted);font-size:12px;display:none}
+.ptr-indicator.visible{display:block}
+
+/* Landscape mode */
+@media (orientation:landscape) and (max-height:500px){
+  .header{padding:6px 16px;min-height:44px}
+  .bottom-nav{padding:4px 0 var(--sab)}
+  .nav-item{padding:6px 0;min-height:44px}
+  .nav-item .icon{font-size:18px}
+  .nav-item .label{font-size:10px}
+  .modal{max-height:95vh}
+}
+
+/* Small screens */
+@media (max-width:360px){
+  .node-grid{grid-template-columns:repeat(2,1fr)}
+  .tpl-card h3{font-size:13px}
+}
+
+/* Large phones */
+@media (min-width:414px){
+  .node-grid{grid-template-columns:repeat(3,1fr)}
+}
 </style>
 </head>
 <body>
 <div class="progress" id="progress"></div>
 
+<!-- Header -->
 <div class="header">
-<h1>🤖 FlowBuilder v1.1</h1>
+<h1>🤖 FlowBuilder</h1>
 <div class="status">
 <div class="status-dot offline" id="statusDot"></div>
 <span id="statusText">Offline</span>
 </div>
 </div>
 
+<!-- Connect Panel -->
 <div class="connect-panel">
 <div class="connect-row">
-<input class="connect-input" id="serverInput" placeholder="Server IP:Port" value="10.0.2.2:8889">
+<button class="connect-btn" id="scanBtn" onclick="openQRScanner()" style="background:var(--success);font-size:18px;padding:12px" title="Scan QR Code">📷</button>
+<input class="connect-input" id="serverInput" placeholder="Server IP:Port" value="192.168.0.101:8890" inputmode="url" autocorrect="off" autocapitalize="off">
 <button class="connect-btn" id="connectBtn" onclick="doConnect()">Connect</button>
 <button class="theme-toggle" id="themeBtn" onclick="toggleTheme()">🌙</button>
 </div>
 <div class="header-row2">
 <select class="model-select" id="modelSelect"><option value="">-- Select Model --</option></select>
+</div>
+</div>
+
+<!-- QR Scanner Modal -->
+<div class="modal-overlay" id="qrModal">
+<div class="modal" style="max-height:80vh">
+<div class="modal-header">
+<h3>📷 Scan QR Code</h3>
+<button class="modal-close" onclick="closeQRScanner()">×</button>
+</div>
+<div class="modal-body" style="text-align:center;padding:20px">
+<video id="qrVideo" style="width:100%;max-width:300px;border-radius:12px;background:#000"></video>
+<div id="qrStatus" style="margin-top:12px;font-size:13px;color:var(--muted)">กำลังเปิดกล้อง...</div>
+<canvas id="qrCanvas" style="display:none"></canvas>
+</div>
+<div class="modal-footer">
+<button class="modal-btn secondary" onclick="closeQRScanner()">ปิด</button>
+</div>
 </div>
 </div>
 
@@ -165,7 +290,7 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 <h2>🧠 Local AI</h2>
 <div class="tpl-card" onclick="loadTemplate('local-ai')">
 <h3>🧠 Local AI Chat <span class="tpl-badge green">Recommended</span></h3>
-<p>Connect Ollama, chat with local AI on your Mac</p>
+<p>Connect Ollama, chat with local AI</p>
 </div>
 <div class="tpl-card" onclick="loadTemplate('local-ai-media')">
 <h3>🖼️ Local AI + Media <span class="tpl-badge green">Rich</span></h3>
@@ -173,7 +298,7 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 </div>
 <div class="tpl-card" onclick="loadTemplate('local-ai-multi')">
 <h3>🧠 Multi-Model Compare</h3>
-<p>Compare responses from multiple local models side by side</p>
+<p>Compare responses from multiple local models</p>
 </div>
 </div>
 <div class="tpl-section">
@@ -222,28 +347,70 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 <p>Write → Image → TTS → Final output</p>
 </div>
 </div>
+<div class="tpl-section">
+<h2>🔧 Integrations</h2>
+<div class="tpl-card" onclick="loadTemplate('slack-notify')">
+<h3>💬 Slack Notification <span class="tpl-badge orange">New</span></h3>
+<p>AI → Format → Send to Slack</p>
+</div>
+<div class="tpl-card" onclick="loadTemplate('email automation')">
+<h3>📧 Email Automation <span class="tpl-badge orange">New</span></h3>
+<p>Trigger → AI Draft → Send Email</p>
+</div>
+<div class="tpl-card" onclick="loadTemplate('github-issue')">
+<h3>🐙 GitHub Issue <span class="tpl-badge orange">New</span></h3>
+<p>Input → AI Analyze → Create Issue</p>
+</div>
+</div>
 </div>
 
 <!-- Nodes Page -->
 <div class="page" id="nodesPage">
 <div class="nodes-section">
 <h2>📦 Node Palette</h2>
+<p style="font-size:11px;color:var(--muted);margin-bottom:12px">Tap a node to add it to canvas. Long press to see details.</p>
 <div class="node-grid">
-<div class="node-card" onclick="addNode('start')"><div class="icon">🚀</div><div class="name">Start</div><div class="desc">Flow entry</div></div>
-<div class="node-card" onclick="addNode('agent')"><div class="icon">🤖</div><div class="name">Agent</div><div class="desc">AI thinking</div></div>
-<div class="node-card" onclick="addNode('localai')"><div class="icon">🧠</div><div class="name">Local AI</div><div class="desc">Ollama LLM</div></div>
-<div class="node-card" onclick="addNode('prompt')"><div class="icon">📝</div><div class="name">Prompt</div><div class="desc">Template</div></div>
-<div class="node-card" onclick="addNode('search')"><div class="icon">🔍</div><div class="name">Search</div><div class="desc">Find data</div></div>
-<div class="node-card" onclick="addNode('process')"><div class="icon">⚙️</div><div class="name">Process</div><div class="desc">Transform</div></div>
-<div class="node-card" onclick="addNode('decision')"><div class="icon">🔀</div><div class="name">Decision</div><div class="desc">Branch</div></div>
-<div class="node-card" onclick="addNode('data')"><div class="icon">📊</div><div class="name">Data</div><div class="desc">Store/Load</div></div>
-<div class="node-card" onclick="addNode('database')"><div class="icon">🗄️</div><div class="name">Database</div><div class="desc">HTTP API</div></div>
-<div class="node-card" onclick="addNode('imagegen')"><div class="icon">🖼️</div><div class="name">ImageGen</div><div class="desc">Generate img</div></div>
-<div class="node-card" onclick="addNode('videogen')"><div class="icon">🎬</div><div class="name">VideoGen</div><div class="desc">Generate vid</div></div>
-<div class="node-card" onclick="addNode('tts')"><div class="icon">🔊</div><div class="name">TTS</div><div class="desc">Text to speech</div></div>
-<div class="node-card" onclick="addNode('metrics')"><div class="icon">📊</div><div class="name">Metrics</div><div class="desc">Performance</div></div>
-<div class="node-card" onclick="addNode('output')"><div class="icon">📤</div><div class="name">Output</div><div class="desc">Show result</div></div>
-<div class="node-card" onclick="addNode('end')"><div class="icon">🏁</div><div class="name">End</div><div class="desc">Flow end</div></div>
+<div class="node-card" onclick="addNode('start')"><div class="icon">🚀</div><div class="name">Start</div><div class="desc">Entry point</div><div style="font-size:8px;color:var(--success);margin-top:2px">Local</div></div>
+<div class="node-card" style="border-color:#667eea" onclick="addNode('agent')"><div class="icon">🤖</div><div class="name">Cloud AI</div><div class="desc">OpenAI/Claude/Gemini</div><div style="font-size:8px;color:#667eea;margin-top:2px">☁️ Cloud API</div></div>
+<div class="node-card" style="border-color:#00b894" onclick="addNode('localai')"><div class="icon">🧠</div><div class="name">Local AI</div><div class="desc">Ollama LLM</div><div style="font-size:8px;color:#00b894;margin-top:2px">🏠 Local</div></div>
+<div class="node-card" onclick="addNode('prompt')"><div class="icon">📝</div><div class="name">Prompt</div><div class="desc">Template</div><div style="font-size:8px;color:var(--success);margin-top:2px">Local</div></div>
+<div class="node-card" onclick="addNode('search')"><div class="icon">🔍</div><div class="name">Search</div><div class="desc">Wikipedia/Web</div><div style="font-size:8px;color:#667eea;margin-top:2px">🌐 API</div></div>
+<div class="node-card" onclick="addNode('process')"><div class="icon">⚙️</div><div class="name">Process</div><div class="desc">Transform text</div><div style="font-size:8px;color:var(--success);margin-top:2px">Local</div></div>
+<div class="node-card" onclick="addNode('decision')"><div class="icon">🔀</div><div class="name">Decision</div><div class="desc">If/Else branch</div><div style="font-size:8px;color:var(--success);margin-top:2px">Local</div></div>
+<div class="node-card" onclick="addNode('data')"><div class="icon">📊</div><div class="name">Data</div><div class="desc">Store/Load</div><div style="font-size:8px;color:var(--success);margin-top:2px">Local Storage</div></div>
+<div class="node-card" style="border-color:#fc8181" onclick="addNode('database')"><div class="icon">🗄️</div><div class="name">HTTP API</div><div class="desc">REST calls</div><div style="font-size:8px;color:#fc8181;margin-top:2px">🌐 External API</div></div>
+<div class="node-card" onclick="addNode('imagegen')"><div class="icon">🖼️</div><div class="name">Image Gen</div><div class="desc">DALL-E/SD</div><div style="font-size:8px;color:#667eea;margin-top:2px">☁️ AI API</div></div>
+<div class="node-card" onclick="addNode('videogen')"><div class="icon">🎬</div><div class="name">Video Gen</div><div class="desc">Runway/Pika</div><div style="font-size:8px;color:#667eea;margin-top:2px">☁️ AI API</div></div>
+<div class="node-card" onclick="addNode('tts')"><div class="icon">🔊</div><div class="name">TTS</div><div class="desc">Text to speech</div><div style="font-size:8px;color:#667eea;margin-top:2px">☁️ AI API</div></div>
+<div class="node-card" onclick="addNode('metrics')"><div class="icon">📊</div><div class="name">Metrics</div><div class="desc">Track perf</div><div style="font-size:8px;color:var(--success);margin-top:2px">Local</div></div>
+<div class="node-card" onclick="addNode('output')"><div class="icon">📤</div><div class="name">Output</div><div class="desc">Show result</div><div style="font-size:8px;color:var(--success);margin-top:2px">UI Only</div></div>
+<div class="node-card" onclick="addNode('end')"><div class="icon">🏁</div><div class="name">End</div><div class="desc">Stop flow</div><div style="font-size:8px;color:var(--success);margin-top:2px">UI Only</div></div>
+<div class="node-card" onclick="addNode('error')"><div class="icon">❌</div><div class="name">Error</div><div class="desc">Handle errors</div><div style="font-size:8px;color:var(--error);margin-top:2px">Error handling</div></div>
+<div class="node-card" onclick="addNode('retry')"><div class="icon">🔄</div><div class="name">Retry</div><div class="desc">Auto retry</div><div style="font-size:8px;color:var(--warning);margin-top:2px">Retry logic</div></div>
+<div class="node-card" onclick="addNode('webhook')"><div class="icon">🪝</div><div class="name">Webhook</div><div class="desc">HTTP trigger</div><div style="font-size:8px;color:#a29bfe;margin-top:2px">🌐 Server</div></div>
+</div>
+</div>
+
+<!-- Node Info Cards -->
+<div class="tpl-section">
+<h2>ℹ️ Node Information</h2>
+<div class="tpl-card" style="border-left:4px solid #667eea">
+<h3>☁️ Cloud AI Nodes</h3>
+<p style="margin-bottom:8px"><strong>Agent (Cloud AI)</strong> - Uses external APIs like OpenAI, Claude, Gemini</p>
+<p style="font-size:11px;color:var(--muted)">Requires: API key, internet connection. Paid per usage.</p>
+<p style="font-size:11px;color:var(--accent);margin-top:4px">Providers: MiMo (free), OpenRouter, OpenAI, Claude, Gemini, Custom</p>
+</div>
+<div class="tpl-card" style="border-left:4px solid #00b894">
+<h3>🏠 Local AI Nodes</h3>
+<p style="margin-bottom:8px"><strong>Local AI (Ollama)</strong> - Runs on your machine, no internet needed</p>
+<p style="font-size:11px;color:var(--muted)">Requires: Ollama installed, local model downloaded</p>
+<p style="font-size:11px;color:var(--success);margin-top:4px">Models: gemma4:e4b, qwen3.5:4b, qwen3.5:9b, gemma4:12b</p>
+</div>
+<div class="tpl-card" style="border-left:4px solid #fc8181">
+<h3>🌐 External API Nodes</h3>
+<p style="margin-bottom:8px"><strong>Database/HTTP API</strong> - Calls any REST API endpoint</p>
+<p style="font-size:11px;color:var(--muted)">Requires: API URL, may need API key</p>
+<p style="font-size:11px;color:var(--error);margin-top:4px">Supports: GET, POST, PUT, DELETE, PATCH</p>
 </div>
 </div>
 </div>
@@ -254,33 +421,66 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 <svg class="conn" id="connSvg" style="position:absolute;top:0;left:0;width:2000px;height:2000px;pointer-events:none;z-index:5"></svg>
 <div id="canvas"></div>
 </div>
-        <div class="canvas-toolbar">
-            <button class="toolbar-btn" onclick="zoomIn()">🔍+</button>
-            <button class="toolbar-btn" onclick="zoomOut()">🔍−</button>
-            <button class="toolbar-btn accent" id="runBtn" onclick="runFlow()">▶ Run</button>
-            <button class="toolbar-btn" style="display:none;background:#ff6b6b;border-color:#ff6b6b;color:white" id="stopBtn" onclick="stopFlow()">⏹ Stop</button>
-            <button class="toolbar-btn" onclick="clearCanvas()">🗑️</button>
-        </div>
-        <!-- Execution Status Panel -->
-        <div class="exec-status" id="execStatus" style="display:none">
-            <div class="exec-header">
-                <div class="spinner-sm"></div>
-                <span id="execTitle">กำลังทำงาน...</span>
-                <span id="execStep" style="color:var(--accent);font-size:11px"></span>
-            </div>
-            <div class="exec-detail" id="execDetail"></div>
-            <div class="exec-progress"><div class="exec-progress-bar" id="execProgressBar"></div></div>
-        </div>
+<div class="canvas-toolbar">
+<!-- Zoom Controls -->
+<div style="display:flex;gap:6px;flex:0 0 auto">
+<button class="toolbar-btn" style="min-width:44px;border-radius:12px" onclick="zoomOut()">
+<span style="font-size:18px">−</span>
+</button>
+<div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:8px 12px;display:flex;align-items:center;font-size:12px;font-weight:600;min-width:60px;justify-content:center" id="zoomLevel">100%</div>
+<button class="toolbar-btn" style="min-width:44px;border-radius:12px" onclick="zoomIn()">
+<span style="font-size:18px">+</span>
+</button>
+</div>
+
+<!-- Main Action -->
+<button class="toolbar-btn accent" id="runBtn" onclick="runFlow()" style="flex:1;min-height:48px;font-size:14px;border-radius:12px;font-weight:700">
+▶ Run Flow
+</button>
+<button class="toolbar-btn danger" id="stopBtn" onclick="stopFlow()" style="display:none;flex:1;min-height:48px;font-size:14px;border-radius:12px;font-weight:700">
+⏹ Stop
+</button>
+
+<!-- Secondary Actions -->
+<div style="display:flex;gap:6px;flex:0 0 auto">
+<button class="toolbar-btn" style="min-width:44px;border-radius:12px" onclick="validateFlow()" title="Validate">
+✓
+</button>
+<button class="toolbar-btn" style="min-width:44px;border-radius:12px" onclick="autoArrange()" title="Auto Arrange">
+📐
+</button>
+<button class="toolbar-btn" style="min-width:44px;border-radius:12px" onclick="clearCanvas()" title="Clear">
+🗑️
+</button>
+</div>
+</div>
+<div class="exec-status" id="execStatus" style="display:none">
+<div class="exec-header">
+<div class="spinner-sm"></div>
+<span id="execTitle">กำลังทำงาน...</span>
+<span id="execStep" style="color:var(--accent);font-size:12px"></span>
+</div>
+<div class="exec-detail" id="execDetail"></div>
+<div class="exec-progress"><div class="exec-progress-bar" id="execProgressBar"></div></div>
+</div>
 </div>
 
 <!-- Chat Page -->
 <div class="page" id="chatPage">
 <div class="chat-area" id="chatArea">
-<div class="chat-empty"><div style="font-size:32px;margin-bottom:8px">💬</div><div>Start chatting with AI</div><div style="font-size:11px;margin-top:6px;color:var(--subtle)">Select a model and type a message</div></div>
+<div class="chat-empty"><div style="font-size:48px;margin-bottom:12px">💬</div><div style="font-size:16px;font-weight:600">Start chatting with AI</div><div style="font-size:12px;margin-top:8px;color:var(--subtle)">Select a model and type a message</div></div>
 </div>
 <div class="input-area">
-<input class="chat-input" id="chatInput" placeholder="Type a message..." disabled>
+<input class="chat-input" id="chatInput" placeholder="Type a message..." disabled inputmode="text" autocorrect="on" autocapitalize="sentences">
 <button class="send-btn" id="sendBtn" onclick="send()" disabled>➤</button>
+</div>
+</div>
+
+<!-- History Page -->
+<div class="page" id="historyPage">
+<div class="tpl-section">
+<h2>📜 Execution History</h2>
+<div id="historyList"></div>
 </div>
 </div>
 
@@ -290,1200 +490,1162 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 <div class="nav-item" onclick="showPage('nodes')"><span class="icon">📦</span><span class="label">Nodes</span></div>
 <div class="nav-item" onclick="showPage('canvas')"><span class="icon">🎨</span><span class="label">Canvas</span></div>
 <div class="nav-item" onclick="showPage('chat')"><span class="icon">💬</span><span class="label">Chat</span></div>
+<div class="nav-item" onclick="showPage('history')"><span class="icon">📜</span><span class="label">History</span></div>
 <div class="nav-item" onclick="toggleLog()"><span class="icon">📋</span><span class="label">Log</span></div>
 </div>
 
 <!-- Log Panel -->
 <div class="log-panel" id="logPanel">
-<div class="log-header" onclick="toggleLog()"><span style="color:var(--muted);font-size:11px">📋 Activity Log</span><span id="logCount" style="color:var(--accent);font-size:11px">0</span></div>
+<div class="log-header" onclick="toggleLog()"><span style="color:var(--muted);font-size:12px;font-weight:600">📋 Activity Log</span><span id="logCount" style="color:var(--accent);font-size:12px">0</span></div>
 <div class="log-body" id="logBody"></div>
 </div>
 
 <!-- Output Modal -->
 <div class="modal-overlay" id="outputModal">
-<div class="modal">
-<div class="modal-header"><h3>📤 Output</h3><button class="modal-close" onclick="closeOutput()">×</button></div>
-<div class="modal-body" id="modalBody"><pre id="outputContent"></pre></div>
-<div class="modal-footer">
-<button class="modal-btn secondary" onclick="closeOutput()">Close</button>
-<button class="modal-btn primary" onclick="copyOutput()">📋 Copy</button>
+<div class="modal" style="max-height:90vh">
+<div class="modal-header">
+<h3>📤 Output Preview</h3>
+<div style="display:flex;gap:4px">
+<button class="view-mode-btn active" data-mode="raw" onclick="setOutputViewMode('raw')" style="background:var(--accent);color:white;border:none;border-radius:6px;padding:5px 10px;font-size:11px;cursor:pointer">Raw</button>
+<button class="view-mode-btn" data-mode="preview" onclick="setOutputViewMode('preview')" style="background:var(--card);color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:5px 10px;font-size:11px;cursor:pointer">HTML</button>
+<button class="view-mode-btn" data-mode="markdown" onclick="setOutputViewMode('markdown')" style="background:var(--card);color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:5px 10px;font-size:11px;cursor:pointer">MD</button>
+<button class="view-mode-btn" data-mode="json" onclick="setOutputViewMode('json')" style="background:var(--card);color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:5px 10px;font-size:11px;cursor:pointer">JSON</button>
+</div>
+<button class="modal-close" onclick="closeOutput()">×</button>
+</div>
+<!-- Output Info Bar -->
+<div id="outputInfoBar" style="padding:8px 16px;background:var(--input-bg);border-bottom:1px solid var(--border);font-size:11px;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap">
+<span id="outputChars">Characters: 0</span>
+<span id="outputLines">Lines: 0</span>
+<span id="outputWords">Words: 0</span>
+<span id="outputSize">Size: 0 B</span>
+<span id="outputTime">Time: -</span>
+</div>
+<div class="modal-body" id="modalBody" style="max-height:50vh;overflow-y:auto"><pre id="outputContent" style="font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word"></pre></div>
+<div class="modal-footer" style="flex-wrap:wrap;gap:6px">
+<button class="modal-btn secondary" onclick="downloadOutput()" style="flex:1">💾 .txt</button>
+<button class="modal-btn secondary" onclick="downloadOutputJSON()" style="flex:1">📄 .json</button>
+<button class="modal-btn secondary" onclick="downloadOutputCSV()" style="flex:1">📊 .csv</button>
+<button class="modal-btn secondary" onclick="downloadOutputHTML()" style="flex:1">🌐 .html</button>
+<button class="modal-btn primary" onclick="copyOutput()" style="flex:1">📋 Copy</button>
+<button class="modal-btn secondary" onclick="closeOutput()" style="flex:1">ปิด</button>
 </div>
 </div>
 </div>
 
-<!-- Node Edit Modal -->
+<!-- Edit Modal -->
 <div class="modal-overlay" id="editModal">
 <div class="modal">
 <div class="modal-header"><h3 id="editModalTitle">Edit Node</h3><button class="modal-close" onclick="closeEdit()">×</button></div>
 <div class="modal-body" id="editModalBody"></div>
 <div class="modal-footer">
-<button class="modal-btn secondary" onclick="deleteNodeById()">🗑️ Delete</button>
+<button class="modal-btn danger" onclick="deleteNodeById()">🗑️</button>
 <button class="modal-btn primary" onclick="saveEdit()">Save</button>
 </div>
 </div>
 </div>
 
-<!-- Config Modal -->
-<div class="modal-overlay" id="configModal">
+<!-- History Modal -->
+<div class="modal-overlay" id="historyModal">
 <div class="modal">
-<div class="modal-header"><h3 id="configModalTitle">Node Config</h3><button class="modal-close" onclick="closeConfig()">×</button></div>
-<div class="modal-body" id="configModalBody"></div>
+<div class="modal-header"><h3>📜 Execution Details</h3><button class="modal-close" onclick="closeHistoryModal()">×</button></div>
+<div class="modal-body" id="historyModalBody"></div>
 <div class="modal-footer">
-<button class="modal-btn secondary" onclick="closeConfig()">Cancel</button>
-<button class="modal-btn primary" onclick="saveConfig()">Save</button>
+<button class="modal-btn secondary" onclick="closeHistoryModal()">Close</button>
 </div>
 </div>
 </div>
 
 <script>
-var isConnected = false, serverUrl = 'http://10.5.50.209:8889', selectedModel = '';
-var nodes = [], conns = [], nodeEls = {}, nid = 0, zoom = 1, logOpen = false, currentPage = 'templates';
-var connectingFrom = null, editingNodeId = null, configNodeId = null, isDark = true;
+// ===== STATE =====
+var isConnected=false,serverUrl='http://192.168.0.101:8890',selectedModel='';
+var nodes=[],conns=[],nodeEls={},nid=0,zoom=1,logOpen=false,currentPage='templates';
+var connectingFrom=null,editingNodeId=null,isDark=true;
+var executionHistory=[],currentExecution=null;
+var executionPath=[],nodeExecutionCount={};
+var MAX_EXECUTION_LIMIT=50,MAX_NODE_EXECUTIONS=3;
+var currentOutputContent='',outputViewMode='raw';
+var retryConfig={maxRetries:3,retryDelay:1000};
 
-var NODE_META = {
-  start:    {icon:'🚀',color:'#48bb78',label:'Start',desc:'Flow entry point'},
-  agent:    {icon:'🤖',color:'#667eea',label:'AI Agent',desc:'Cloud AI reasoning'},
-  localai:  {icon:'🧠',color:'#00b894',label:'Local AI',desc:'Ollama local LLM'},
-  prompt:   {icon:'📝',color:'#ed8936',label:'Prompt',desc:'Template builder'},
-  search:   {icon:'🔍',color:'#38b2ac',label:'Search',desc:'Web search'},
-  process:  {icon:'⚙️',color:'#ed8936',label:'Process',desc:'Data transform'},
-  decision: {icon:'🔀',color:'#9f7aea',label:'Decision',desc:'Conditional branch'},
-  data:     {icon:'📊',color:'#4fd1c5',label:'Data',desc:'Store/Load data'},
-  database: {icon:'🗄️',color:'#fc8181',label:'Database',desc:'HTTP API calls'},
-  imagegen: {icon:'🖼️',color:'#f6ad55',label:'ImageGen',desc:'Generate image'},
-  videogen: {icon:'🎬',color:'#fc8181',label:'VideoGen',desc:'Generate video'},
-  tts:      {icon:'🔊',color:'#68d391',label:'TTS',desc:'Text to speech'},
-  metrics:  {icon:'📊',color:'#63b3ed',label:'Metrics',desc:'Performance tracking'},
-  output:   {icon:'📤',color:'#68d391',label:'Output',desc:'Show result'},
-  end:      {icon:'🏁',color:'#fc8181',label:'End',desc:'Flow end'}
+// ===== HAPTIC FEEDBACK =====
+function haptic(ms){if(navigator.vibrate)navigator.vibrate(ms||10)}
+
+// ===== NODE METADATA (Detailed info for each node) =====
+var NODE_META={
+  start:{
+    icon:'🚀',color:'#48bb78',label:'Start',
+    desc:'Flow entry point',
+    details:'Sets initial input for the workflow',
+    service:'Local (no API)',
+    configHint:'Enter command/prompt to start with'
+  },
+  agent:{
+    icon:'🤖',color:'#667eea',label:'Cloud AI Agent',
+    desc:'Uses external AI APIs',
+    details:'Connect to OpenAI, Claude, Gemini, or custom API',
+    service:'Cloud API (OpenAI/Claude/Gemini/MiMo)',
+    configHint:'Set API key, model, and provider',
+    providers:['MiMo (free)','OpenRouter','OpenAI','Claude','Gemini','Custom API']
+  },
+  localai:{
+    icon:'🧠',color:'#00b894',label:'Local AI (Ollama)',
+    desc:'Runs on your machine',
+    details:'Uses Ollama for local LLM inference - no internet needed',
+    service:'Local Ollama (localhost:11434)',
+    configHint:'Select model: gemma4, qwen3.5, etc.',
+    models:['gemma4:e4b','qwen3.5:4b','qwen3.5:9b','gemma4:12b']
+  },
+  prompt:{
+    icon:'📝',color:'#ed8936',label:'Prompt Template',
+    desc:'Build prompt from template',
+    details:'Use {{input}} and {{command}} as placeholders',
+    service:'Local (no API)',
+    configHint:'Example: "Summarize this: {{input}}"'
+  },
+  search:{
+    icon:'🔍',color:'#38b2ac',label:'Web Search',
+    desc:'Search the internet',
+    details:'Find information from Wikipedia or web',
+    service:'Wikipedia API / DuckDuckGo',
+    configHint:'Select source: wikipedia or duckduckgo'
+  },
+  process:{
+    icon:'⚙️',color:'#ed8936',label:'Data Processor',
+    desc:'Transform text data',
+    details:'Uppercase, lowercase, trim, reverse, regex, base64',
+    service:'Local (no API)',
+    configHint:'Select operation to apply'
+  },
+  decision:{
+    icon:'🔀',color:'#9f7aea',label:'Decision Branch',
+    desc:'Conditional logic',
+    details:'Route flow based on condition (contains, equals, >, <, regex)',
+    service:'Local (no API)',
+    configHint:'Set field, operator, and value to check'
+  },
+  data:{
+    icon:'📊',color:'#4fd1c5',label:'Data Storage',
+    desc:'Store or load data',
+    details:'Save to localStorage or load saved data',
+    service:'Local Storage',
+    configHint:'Select: save or load data'
+  },
+  database:{
+    icon:'🗄️',color:'#fc8181',label:'HTTP API Call',
+    desc:'Call external APIs',
+    details:'Make HTTP requests to any REST API endpoint',
+    service:'External API (any URL)',
+    configHint:'Set URL, method (GET/POST), headers, body'
+  },
+  imagegen:{
+    icon:'🖼️',color:'#f6ad55',label:'Image Generator',
+    desc:'Generate images with AI',
+    details:'Create images from text prompts',
+    service:'AI Image API (DALL-E/Stable Diffusion)',
+    configHint:'Enter prompt and image dimensions'
+  },
+  videogen:{
+    icon:'🎬',color:'#fc8181',label:'Video Generator',
+    desc:'Generate videos with AI',
+    details:'Create videos from text prompts',
+    service:'AI Video API (Runway/Pika)',
+    configHint:'Enter prompt, duration, and dimensions'
+  },
+  tts:{
+    icon:'🔊',color:'#68d391',label:'Text-to-Speech',
+    desc:'Convert text to audio',
+    details:'Generate speech from text using AI voices',
+    service:'TTS API (OpenAI/ElevenLabs)',
+    configHint:'Enter text and select voice'
+  },
+  metrics:{
+    icon:'📊',color:'#63b3ed',label:'Performance Metrics',
+    desc:'Track AI model performance',
+    details:'Monitor response time, tokens, and quality',
+    service:'Local tracking',
+    configHint:'Select model to track'
+  },
+  output:{
+    icon:'📤',color:'#68d391',label:'Output Display',
+    desc:'Show results to user',
+    details:'Display final output with preview options',
+    service:'Local (UI only)',
+    configHint:'No configuration needed'
+  },
+  end:{
+    icon:'🏁',color:'#fc8181',label:'Flow End',
+    desc:'End point of workflow',
+    details:'Stops the flow execution',
+    service:'Local (UI only)',
+    configHint:'No configuration needed'
+  },
+  error:{
+    icon:'❌',color:'#ff6b6b',label:'Error Handler',
+    desc:'Handle errors gracefully',
+    details:'Catch errors and provide fallback behavior',
+    service:'Local (no API)',
+    configHint:'Select action: log, throw, or fallback'
+  },
+  retry:{
+    icon:'🔄',color:'#fdcb6e',label:'Retry Logic',
+    desc:'Retry failed operations',
+    details:'Automatically retry with exponential backoff',
+    service:'Local (no API)',
+    configHint:'Set max retries and delay'
+  },
+  webhook:{
+    icon:'🪝',color:'#a29bfe',label:'Webhook Trigger',
+    desc:'HTTP endpoint trigger',
+    details:'Receive HTTP requests to trigger workflow',
+    service:'Local Server (port 8889)',
+    configHint:'Set path: /webhook/myapp'
+  }
 };
 
-function addLog(type, msg) {
-  var logBody = document.getElementById('logBody');
-  var time = new Date().toLocaleTimeString('en-US', {hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
-  var item = document.createElement('div');
-  item.className = 'log-item ' + type;
-  item.innerHTML = '<span class="log-time">' + time + '</span><span class="log-msg">' + msg + '</span>';
-  logBody.insertBefore(item, logBody.firstChild);
-  document.getElementById('logCount').textContent = logBody.children.length;
+// ===== LOGGING =====
+function addLog(type,msg){
+  var logBody=document.getElementById('logBody');
+  var time=new Date().toLocaleTimeString('en-US',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  var item=document.createElement('div');
+  item.className='log-item '+type;
+  item.innerHTML='<span class="log-time">'+time+'</span><span class="log-msg">'+msg+'</span>';
+  logBody.insertBefore(item,logBody.firstChild);
+  document.getElementById('logCount').textContent=logBody.children.length;
+}
+function toggleLog(){logOpen=!logOpen;document.getElementById('logPanel').classList.toggle('open',logOpen)}
+function showToast(msg){
+  var t=document.createElement('div');t.className='toast';t.textContent=msg;
+  document.body.appendChild(t);haptic(20);
+  setTimeout(function(){t.remove()},2000);
 }
 
-function toggleLog() { logOpen = !logOpen; document.getElementById('logPanel').classList.toggle('open', logOpen); }
-
-function showToast(msg) {
-  var t = document.createElement('div');
-  t.className = 'toast';
-  t.textContent = msg;
-  document.body.appendChild(t);
-  setTimeout(function() { t.remove(); }, 2000);
+// ===== PAGE NAVIGATION =====
+function showPage(name){
+  document.querySelectorAll('.page').forEach(function(p){p.classList.remove('active')});
+  document.querySelectorAll('.nav-item').forEach(function(n){n.classList.remove('active')});
+  var pg=document.getElementById(name+'Page');
+  if(pg)pg.classList.add('active');
+  var navItems=document.querySelectorAll('.nav-item');
+  var pages=['templates','nodes','canvas','chat','history','log'];
+  var idx=pages.indexOf(name);
+  if(idx>=0&&idx<navItems.length)navItems[idx].classList.add('active');
+  currentPage=name;
+  if(name==='history')renderHistory();
+  haptic(5);
+}
+function toggleTheme(){
+  isDark=!isDark;document.body.classList.toggle('light',!isDark);
+  document.getElementById('themeBtn').textContent=isDark?'🌙':'☀️';
+  document.querySelector('meta[name="theme-color"]').content=isDark?'#0f1117':'#f0f2f5';
+  haptic(5);
 }
 
-function showPage(name) {
-  document.querySelectorAll('.page').forEach(function(p) { p.classList.remove('active'); });
-  document.querySelectorAll('.nav-item').forEach(function(n) { n.classList.remove('active'); });
-  var pg = document.getElementById(name + 'Page');
-  if (pg) pg.classList.add('active');
-  var navItems = document.querySelectorAll('.nav-item');
-  var pages = ['templates','nodes','canvas','chat','log'];
-  var idx = pages.indexOf(name);
-  if (idx >= 0 && idx < navItems.length) navItems[idx].classList.add('active');
-  currentPage = name;
-}
-
-function toggleTheme() {
-  isDark = !isDark;
-  document.body.classList.toggle('light', !isDark);
-  document.getElementById('themeBtn').textContent = isDark ? '🌙' : '☀️';
-}
-
-// Connection
-function doConnect() {
-  var input = document.getElementById('serverInput').value.trim();
-  if (!input) { addLog('error', 'Enter server IP:Port'); return; }
-  if (!input.startsWith('http')) input = 'http://' + input;
-  serverUrl = input;
-  var dot = document.getElementById('statusDot'), txt = document.getElementById('statusText'), btn = document.getElementById('connectBtn');
-  dot.className = 'status-dot connecting';
-  txt.textContent = 'Connecting...';
-  btn.disabled = true;
-  document.getElementById('progress').classList.add('active');
-  addLog('info', 'Connecting to ' + serverUrl);
-  fetch(serverUrl + '/api/status', {method:'GET',mode:'cors',signal:AbortSignal.timeout(8000)})
-  .then(function(r) { return r.json(); })
-  .then(function(d) {
-    isConnected = true;
-    dot.className = 'status-dot online';
-    txt.textContent = 'Online (' + d.models.length + ')';
-    btn.disabled = false;
-    btn.textContent = '🔄';
+// ===== CONNECTION =====
+function doConnect(){
+  var input=document.getElementById('serverInput').value.trim();
+  if(!input){addLog('error','Enter server IP:Port');return}
+  if(!input.startsWith('http'))input='http://'+input;
+  serverUrl=input;
+  var dot=document.getElementById('statusDot'),txt=document.getElementById('statusText'),btn=document.getElementById('connectBtn');
+  dot.className='status-dot connecting';txt.textContent='Connecting...';
+  btn.disabled=true;document.getElementById('progress').classList.add('active');
+  addLog('info','Connecting to '+serverUrl);
+  fetch(serverUrl+'/api/status',{method:'GET',mode:'cors'})
+  .then(function(r){return r.json()})
+  .then(function(d){
+    isConnected=true;dot.className='status-dot online';
+    txt.textContent='Online ('+d.models.length+')';
+    btn.disabled=false;btn.textContent='🔄';
     document.getElementById('progress').classList.remove('active');
-    var sel = document.getElementById('modelSelect');
-    sel.innerHTML = '<option value="">-- Select Model --</option>';
-    d.models.forEach(function(m) {
-      var opt = document.createElement('option');
-      opt.value = m.name;
-      opt.textContent = m.name;
-      sel.appendChild(opt);
-    });
-    document.getElementById('chatInput').disabled = false;
-    document.getElementById('sendBtn').disabled = false;
-    selectedModel = d.models[0] ? d.models[0].name : '';
-    sel.value = selectedModel;
-    addLog('success', 'Connected! ' + d.models.length + ' models');
+    var sel=document.getElementById('modelSelect');
+    sel.innerHTML='<option value="">-- Select Model --</option>';
+    d.models.forEach(function(m){var opt=document.createElement('option');opt.value=m.name;opt.textContent=m.name;sel.appendChild(opt)});
+    document.getElementById('chatInput').disabled=false;
+    document.getElementById('sendBtn').disabled=false;
+    selectedModel=d.models[0]?d.models[0].name:'';sel.value=selectedModel;
+    addLog('success','Connected! '+d.models.length+' models');haptic(50);
   })
-  .catch(function(err) {
-    dot.className = 'status-dot offline';
-    txt.textContent = 'Offline';
-    btn.disabled = false;
-    btn.textContent = 'Connect';
+  .catch(function(err){
+    dot.className='status-dot offline';txt.textContent='Offline';
+    btn.disabled=false;btn.textContent='Connect';
     document.getElementById('progress').classList.remove('active');
-    addLog('error', 'Connection failed: ' + err.message);
+    addLog('error','Connection failed: '+err.message);haptic(100);
   });
 }
 
-document.getElementById('modelSelect').addEventListener('change', function() { selectedModel = this.value; });
-
-// Canvas operations
-function addNode(type) {
-  var canvasArea = document.getElementById('canvasArea');
-  var x = canvasArea.scrollLeft + 50 + Math.random() * 200;
-  var y = canvasArea.scrollTop + 50 + Math.random() * 200;
-  addNodeAt(type, x, y, null);
-  showPage('canvas');
-  addLog('info', 'Added ' + NODE_META[type].label);
-  saveToStorage();
+// ===== QR SCANNER =====
+var qrStream=null,qrScanning=false;
+function openQRScanner(){
+  document.getElementById('qrModal').classList.add('open');
+  document.getElementById('qrStatus').textContent='กำลังเปิดกล้อง...';
+  haptic(10);
+  
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    document.getElementById('qrStatus').textContent='กล้องไม่รองรับ';
+    addLog('error','Camera not supported');return;
+  }
+  
+  navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})
+  .then(function(stream){
+    qrStream=stream;
+    var video=document.getElementById('qrVideo');
+    video.srcObject=stream;video.play();
+    qrScanning=true;
+    scanQRCode();
+    addLog('info','QR Scanner opened');
+  })
+  .catch(function(err){
+    document.getElementById('qrStatus').textContent='เปิดกล้องไม่ได้: '+err.message;
+    addLog('error','Camera error: '+err.message);
+  });
 }
 
-function addNodeAt(type, x, y, title) {
-  var n = {id: ++nid, type: type, x: x, y: y, title: title || NODE_META[type].label, desc: NODE_META[type].desc, config: getDefaultConfig(type)};
-  nodes.push(n);
-  drawNode(n);
-  return n;
+function scanQRCode(){
+  if(!qrScanning)return;
+  var video=document.getElementById('qrVideo');
+  var canvas=document.getElementById('qrCanvas');
+  var ctx=canvas.getContext('2d');
+  
+  if(video.readyState===video.HAVE_ENOUGH_DATA){
+    canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+    ctx.drawImage(video,0,0,canvas.width,canvas.height);
+    
+    try{
+      var imageData=ctx.getImageData(0,0,canvas.width,canvas.height);
+      var code=jsQR(imageData.data,imageData.width,imageData.height,{inversion:'dont-invert'});
+      
+      if(code&&code.data){
+        var url=code.data;
+        if(url.indexOf('http')===0){
+          document.getElementById('serverInput').value=url.replace('http://','').replace('https://','');
+          document.getElementById('qrStatus').textContent='✅ Found: '+url;
+          addLog('success','QR scanned: '+url);
+          haptic(50);
+          closeQRScanner();
+          setTimeout(doConnect,300);
+        }else{
+          document.getElementById('qrStatus').textContent='QR ไม่ใช่ URL';
+        }
+      }else{
+        document.getElementById('qrStatus').textContent='กำลังสแกน... ขยับกล้องช้าๆ';
+      }
+    }catch(e){}
+  }
+  requestAnimationFrame(scanQRCode);
 }
 
-function getDefaultConfig(type) {
-  switch(type) {
-    case 'start': return {command:''};
-    case 'agent': return {mode:'auto',provider:'mimo',apiKey:'',url:'',model:'',systemPrompt:'',headers:'{}',body:'{}',responsePath:''};
-    case 'localai': return {host:'localhost',port:11434,model:'gemma4:e4b',systemPrompt:'',bodyTemplate:'{}'};
-    case 'prompt': return {template:'{{input}}',separator:'\n---\n'};
-    case 'search': return {source:'duckduckgo',apiKey:'',apiUrl:''};
-    case 'process': return {operation:'uppercase',pattern:'',replaceWith:''};
-    case 'decision': return {field:'response',operator:'contains',value:''};
-    case 'data': return {mode:'static',content:''};
-    case 'database': return {url:'',method:'GET',headers:'{}',body:'{}'};
-    case 'imagegen': return {prompt:'',width:512,height:512};
-    case 'videogen': return {prompt:'',duration:5,width:640,height:480};
-    case 'tts': return {text:'',voice:'default'};
-    case 'metrics': return {model:'',prompt:''};
-    case 'output': return {};
-    case 'end': return {};
-    default: return {};
+function closeQRScanner(){
+  qrScanning=false;
+  if(qrStream){
+    qrStream.getTracks().forEach(function(t){t.stop()});
+    qrStream=null;
+  }
+  var video=document.getElementById('qrVideo');
+  video.srcObject=null;
+  document.getElementById('qrModal').classList.remove('open');
+}
+
+// ===== CANVAS OPERATIONS =====
+function addNode(type){
+  var canvasArea=document.getElementById('canvasArea');
+  var x=canvasArea.scrollLeft+50+Math.random()*200;
+  var y=canvasArea.scrollTop+50+Math.random()*200;
+  addNodeAt(type,x,y,null);showPage('canvas');
+  addLog('info','Added '+NODE_META[type].label);saveToStorage();haptic(15);
+}
+function addNodeAt(type,x,y,title){
+  var n={id:++nid,type:type,x:x,y:y,title:title||NODE_META[type].label,desc:NODE_META[type].desc,config:getDefaultConfig(type)};
+  nodes.push(n);drawNode(n);return n;
+}
+function getDefaultConfig(type){
+  switch(type){
+    case'start':return{command:'',retryOnFail:false,maxRetries:3};
+    case'agent':return{mode:'auto',provider:'mimo',apiKey:'',url:'',model:'',systemPrompt:'',headers:'{}',body:'{}',responsePath:'',retryOnFail:true,maxRetries:3};
+    case'localai':return{host:'localhost',port:11434,model:'gemma4:e4b',systemPrompt:'',bodyTemplate:'{}',retryOnFail:true,maxRetries:3};
+    case'prompt':return{template:'{{input}}',separator:'\n---\n'};
+    case'search':return{source:'duckduckgo',apiKey:'',apiUrl:''};
+    case'process':return{operation:'uppercase',pattern:'',replaceWith:''};
+    case'decision':return{field:'response',operator:'contains',value:''};
+    case'data':return{mode:'static',content:''};
+    case'database':return{url:'',method:'GET',headers:'{}',body:'{}',retryOnFail:true,maxRetries:3};
+    case'imagegen':return{prompt:'',width:512,height:512};
+    case'videogen':return{prompt:'',duration:5,width:640,height:480};
+    case'tts':return{text:'',voice:'default'};
+    case'metrics':return{model:'',prompt:''};
+    case'output':return{};case'end':return{};
+    case'error':return{action:'log',fallbackValue:''};
+    case'retry':return{maxRetries:3,retryDelay:1000,backoff:'exponential'};
+    case'webhook':return{method:'POST',path:'/webhook',headers:'{}'};
+    default:return{};
   }
 }
+function drawNode(n){
+  var m=NODE_META[n.type];
+  var el=document.createElement('div');
+  el.className='node';el.id='n-'+n.id;
+  el.setAttribute('data-nid',n.id);
+  el.style.left=n.x+'px';
+  el.style.top=n.y+'px';
+  el.style.borderColor=m.color;
 
-function drawNode(n) {
-  var m = NODE_META[n.type];
-  var el = document.createElement('div');
-  el.className = 'node';
-  el.id = 'n-' + n.id;
-  el.style.transform = 'translate(' + n.x + 'px,' + n.y + 'px)';
-  el.style.borderColor = m.color;
-  el.innerHTML = '<div class="node-port in" data-nid="'+n.id+'" data-dir="in"></div>' +
-    '<div class="node-head"><span class="node-icon">'+m.icon+'</span><span class="node-title">'+n.title+'</span></div>' +
-    '<div class="node-desc">'+n.desc+'</div>' +
+  // Build service info
+  var serviceInfo=m.service||'';
+  var configInfo='';
+  if(n.type==='agent'&&n.config){
+    configInfo=n.config.provider?n.config.provider:'';
+    if(n.config.model)configInfo+=' • '+n.config.model;
+  }else if(n.type==='localai'&&n.config){
+    configInfo=n.config.model||'gemma4:e4b';
+    configInfo+=' @ Ollama';
+  }else if(n.type==='database'&&n.config){
+    configInfo=n.config.method||'GET';
+    if(n.config.url)configInfo+=' • '+n.config.url.substring(0,20);
+  }else if(n.type==='decision'&&n.config){
+    configInfo=(n.config.operator||'contains')+' '+(n.config.value||'');
+  }else if(n.type==='process'&&n.config){
+    configInfo=n.config.operation||'uppercase';
+  }else if(n.type==='search'&&n.config){
+    configInfo=n.config.source||'wikipedia';
+  }
+
+  el.innerHTML=
+    '<div class="node-port in" data-nid="'+n.id+'" data-dir="in"></div>'+
+    '<div class="node-head"><span class="node-icon">'+m.icon+'</span><span class="node-title">'+n.title+'</span></div>'+
+    '<div class="node-desc">'+n.desc+'</div>'+
+    (configInfo?'<div class="node-config">'+configInfo+'</div>':'')+
+    '<div class="node-service">'+serviceInfo+'</div>'+
     '<div class="node-port out" data-nid="'+n.id+'" data-dir="out"></div>';
 
-  var startTouch = {x:0,y:0}, startNode = {x:0,y:0}, didDrag = false, tapTimer = null;
-  el.addEventListener('touchstart', function(e) {
-    if (e.target.classList.contains('node-port')) { handlePortTap(e, n.id, e.target.dataset.dir); return; }
-    didDrag = false;
-    startTouch = {x: e.touches[0].clientX, y: e.touches[0].clientY};
-    startNode = {x: n.x, y: n.y};
-    tapTimer = setTimeout(function() {
-      if (!didDrag) openEditModal(n.id);
-    }, 400);
+  // DRAG STATE
+  var dragging=false;
+  var startX=0,startY=0,nodeStartX=0,nodeStartY=0;
+
+  // PORT CLICK - for connection
+  var inPort=el.querySelector('.node-port.in');
+  var outPort=el.querySelector('.node-port.out');
+
+  inPort.addEventListener('click',function(e){
+    e.stopPropagation();
+    handlePortClick(n.id,'in');
   });
-  el.addEventListener('touchmove', function(e) {
+  outPort.addEventListener('click',function(e){
+    e.stopPropagation();
+    handlePortClick(n.id,'out');
+  });
+
+  // TOUCH DRAG
+  el.addEventListener('touchstart',function(e){
+    if(e.target.classList.contains('node-port'))return;
+    if(e.touches.length>1)return;
+    dragging=false;
+    startX=e.touches[0].clientX;
+    startY=e.touches[0].clientY;
+    nodeStartX=n.x;
+    nodeStartY=n.y;
+    haptic(5);
+  },{passive:true});
+
+  el.addEventListener('touchmove',function(e){
+    if(e.target.classList.contains('node-port'))return;
+    if(e.touches.length>1)return;
+    var dx=e.touches[0].clientX-startX;
+    var dy=e.touches[0].clientY-startY;
+    if(Math.abs(dx)>5||Math.abs(dy)>5)dragging=true;
+    if(dragging){
+      e.preventDefault();
+      n.x=Math.max(0,nodeStartX+dx);
+      n.y=Math.max(0,nodeStartY+dy);
+      el.style.left=n.x+'px';
+      el.style.top=n.y+'px';
+      rebuildConns();
+    }
+  },{passive:false});
+
+  el.addEventListener('touchend',function(e){
+    if(e.target.classList.contains('node-port'))return;
+    if(!dragging)openEditModal(n.id);
+    dragging=false;
+  });
+
+  // MOUSE DRAG
+  el.addEventListener('mousedown',function(e){
+    if(e.target.classList.contains('node-port'))return;
     e.preventDefault();
-    clearTimeout(tapTimer);
-    didDrag = true;
-    var dx = (e.touches[0].clientX - startTouch.x) / zoom;
-    var dy = (e.touches[0].clientY - startTouch.y) / zoom;
-    n.x = Math.max(0, startNode.x + dx);
-    n.y = Math.max(0, startNode.y + dy);
-    el.style.transform = 'translate(' + n.x + 'px,' + n.y + 'px)';
-    rebuildConns();
-  }, {passive:false});
-  el.addEventListener('touchend', function() { clearTimeout(tapTimer); });
-  el.addEventListener('dblclick', function() { openEditModal(n.id); });
+    dragging=false;
+    startX=e.clientX;
+    startY=e.clientY;
+    nodeStartX=n.x;
+    nodeStartY=n.y;
+    el.classList.add('dragging');
+
+    function onMove(e){
+      var dx=e.clientX-startX;
+      var dy=e.clientY-startY;
+      if(Math.abs(dx)>3||Math.abs(dy)>3)dragging=true;
+      if(dragging){
+        n.x=Math.max(0,nodeStartX+dx);
+        n.y=Math.max(0,nodeStartY+dy);
+        el.style.left=n.x+'px';
+        el.style.top=n.y+'px';
+        rebuildConns();
+      }
+    }
+    function onUp(){
+      document.removeEventListener('mousemove',onMove);
+      document.removeEventListener('mouseup',onUp);
+      el.classList.remove('dragging');
+      if(!dragging)openEditModal(n.id);
+      dragging=false;
+    }
+    document.addEventListener('mousemove',onMove);
+    document.addEventListener('mouseup',onUp);
+  });
 
   document.getElementById('canvas').appendChild(el);
-  nodeEls[n.id] = el;
+  nodeEls[n.id]=el;
 }
+function handlePortClick(nid2,dir){
+  haptic(10);
 
-function handlePortTap(e, nid2, dir) {
-  e.stopPropagation();
-  if (dir === 'out') {
-    connectingFrom = nid2;
-    showToast('Tap input port on another node to connect');
-    var port = e.target;
-    port.classList.add('connecting');
-    addLog('info', 'Connect mode from #' + nid2);
-  } else if (dir === 'in' && connectingFrom !== null) {
-    if (connectingFrom !== nid2) {
-      connectNodes(connectingFrom, nid2);
-      addLog('success', 'Connected #' + connectingFrom + ' → #' + nid2);
+  if(dir==='out'){
+    connectingFrom=nid2;
+    showToast('👆 Tap input port to connect');
+    var outPort=document.querySelector('.node-port.out[data-nid="'+nid2+'"]');
+    if(outPort)outPort.classList.add('connecting');
+    addLog('info','Connect mode from #'+nid2);
+  }else if(dir==='in'){
+    if(connectingFrom!==null&&connectingFrom!==nid2){
+      connectNodes(connectingFrom,nid2);
+      addLog('success','Connected #'+connectingFrom+' → #'+nid2);
       saveToStorage();
+      haptic(30);
+      showToast('✅ Connected!');
+    }else if(connectingFrom===nid2){
+      showToast('⚠️ Cannot connect to self');
+    }else{
+      showToast('👆 Tap output port first');
     }
-    document.querySelectorAll('.node-port.connecting').forEach(function(p) { p.classList.remove('connecting'); });
-    connectingFrom = null;
+    document.querySelectorAll('.node-port.connecting').forEach(function(p){p.classList.remove('connecting')});
+    connectingFrom=null;
   }
 }
 
-function connectNodes(fromId, toId) {
-  if (fromId === toId) return;
-  if (conns.find(function(c) { return c.from === fromId && c.to === toId; })) return;
-  conns.push({from: fromId, to: toId});
-  rebuildConns();
+// Click canvas to cancel
+document.getElementById('canvas').addEventListener('click',function(e){
+  if(connectingFrom!==null&&!e.target.classList.contains('node-port')){
+    document.querySelectorAll('.node-port.connecting').forEach(function(p){p.classList.remove('connecting')});
+    connectingFrom=null;
+    showToast('❌ Connection cancelled');
+  }
+});
+function connectNodes(fromId,toId){
+  if(fromId===toId)return;
+  if(conns.find(function(c){return c.from===fromId&&c.to===toId}))return;
+  conns.push({from:fromId,to:toId});rebuildConns();
 }
-
-function rebuildConns() {
-  var svg = document.getElementById('connSvg');
-  svg.innerHTML = '';
-  conns.forEach(function(c) {
-    var fn = nodes.find(function(n) { return n.id === c.from; });
-    var tn = nodes.find(function(n) { return n.id === c.to; });
-    if (!fn || !tn) return;
-    var el1 = nodeEls[fn.id], el2 = nodeEls[tn.id];
-    var fw = el1 ? el1.offsetWidth : 110, fh = el1 ? el1.offsetHeight : 50;
-    var tw = el2 ? el2.offsetWidth : 110;
-    var fx = fn.x + fw / 2, fy = fn.y + fh;
-    var tx = tn.x + tw / 2, ty = tn.y;
-    var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', 'M'+fx+','+fy+' C'+fx+','+(fy+50)+' '+tx+','+(ty-50)+' '+tx+','+ty);
-    path.setAttribute('stroke', '#6c5ce7');
-    path.setAttribute('stroke-width', '2');
-    path.setAttribute('fill', 'none');
-    path.setAttribute('opacity', '0.5');
-    path.setAttribute('stroke-dasharray', '6,4');
-    path.style.animation = 'dashMove 1s linear infinite';
+function rebuildConns(){
+  var svg=document.getElementById('connSvg');svg.innerHTML='';
+  conns.forEach(function(c){
+    var fn=nodes.find(function(n){return n.id===c.from});
+    var tn=nodes.find(function(n){return n.id===c.to});
+    if(!fn||!tn)return;
+    var el1=nodeEls[fn.id],el2=nodeEls[tn.id];
+    var fw=el1?el1.offsetWidth:120,fh=el1?el1.offsetHeight:60;
+    var tw=el2?el2.offsetWidth:120;
+    var fx=fn.x+fw/2,fy=fn.y+fh;
+    var tx=tn.x+tw/2,ty=tn.y;
+    var path=document.createElementNS('http://www.w3.org/2000/svg','path');
+    path.setAttribute('d','M'+fx+','+fy+' C'+fx+','+(fy+50)+' '+tx+','+(ty-50)+' '+tx+','+ty);
+    path.setAttribute('stroke','#6c5ce7');path.setAttribute('stroke-width','2');
+    path.setAttribute('fill','none');path.setAttribute('opacity','0.5');
+    path.setAttribute('stroke-dasharray','6,4');
+    path.style.animation='dashMove 1s linear infinite';
     svg.appendChild(path);
   });
 }
 
-function zoomIn() { zoom = Math.min(2, zoom + 0.1); updateZoom(); }
-function zoomOut() { zoom = Math.max(0.3, zoom - 0.1); updateZoom(); }
-function updateZoom() {
-  document.getElementById('canvas').style.transform = 'scale(' + zoom + ')';
-  document.getElementById('canvas').style.transformOrigin = '0 0';
+// ===== PINCH TO ZOOM =====
+var lastTouchDist=0;
+document.getElementById('canvasArea').addEventListener('touchstart',function(e){
+  if(e.touches.length===2){
+    lastTouchDist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+  }
+});
+document.getElementById('canvasArea').addEventListener('touchmove',function(e){
+  if(e.touches.length===2){
+    e.preventDefault();
+    var dist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+    if(lastTouchDist>0){
+      var scale=dist/lastTouchDist;
+      zoom=Math.max(0.3,Math.min(2,zoom*scale));
+      updateZoom();haptic(5);
+    }
+    lastTouchDist=dist;
+  }
+},{passive:false});
+document.getElementById('canvasArea').addEventListener('touchend',function(){lastTouchDist=0});
+
+function zoomIn(){zoom=Math.min(2,zoom+0.1);updateZoom();haptic(5)}
+function zoomOut(){zoom=Math.max(0.3,zoom-0.1);updateZoom();haptic(5)}
+function updateZoom(){
+  document.getElementById('canvas').style.transform='scale('+zoom+')';
+  document.getElementById('canvas').style.transformOrigin='0 0';
+  var zoomEl=document.getElementById('zoomLevel');
+  if(zoomEl)zoomEl.textContent=Math.round(zoom*100)+'%';
+}
+function clearCanvas(){
+  nodes=[];conns=[];nodeEls={};nid=0;
+  document.getElementById('canvas').innerHTML='';
+  document.getElementById('connSvg').innerHTML='';
+  saveToStorage();addLog('info','Canvas cleared');haptic(20);
 }
 
-function clearCanvas() {
-  nodes = []; conns = []; nodeEls = {}; nid = 0;
-  document.getElementById('canvas').innerHTML = '';
-  document.getElementById('connSvg').innerHTML = '';
-  saveToStorage();
-  addLog('info', 'Canvas cleared');
-}
-
-// Edit Modal
-function openEditModal(nid2) {
-  var n = nodes.find(function(x) { return x.id === nid2; });
-  if (!n) return;
-  editingNodeId = nid2;
-  document.getElementById('editModalTitle').textContent = 'Edit: ' + n.title;
-  var html = '<div class="config-field"><label>Title</label><input id="editTitle" value="' + escHtml(n.title) + '"></div>' +
-    '<div class="config-field"><label>Description</label><input id="editDesc" value="' + escHtml(n.desc) + '"></div>';
-  html += buildConfigFields(n);
-  document.getElementById('editModalBody').innerHTML = html;
+// ===== EDIT MODAL =====
+function openEditModal(nid2){
+  var n=nodes.find(function(x){return x.id===nid2});
+  if(!n)return;editingNodeId=nid2;haptic(10);
+  document.getElementById('editModalTitle').textContent='Edit: '+n.title;
+  var html='<div class="config-field"><label>Title</label><input id="editTitle" value="'+escHtml(n.title)+'"></div>'+
+    '<div class="config-field"><label>Description</label><input id="editDesc" value="'+escHtml(n.desc)+'"></div>';
+  html+=buildConfigFields(n);
+  document.getElementById('editModalBody').innerHTML=html;
   document.getElementById('editModal').classList.add('open');
 }
-
-function buildConfigFields(n) {
-  var c = n.config || {};
-  var html = '<hr style="border-color:var(--border);margin:10px 0"><div style="font-size:11px;color:var(--accent);font-weight:700;margin-bottom:8px">Node Configuration</div>';
-  switch(n.type) {
-    case 'start':
-      html += cfgTA('command', 'Command', c.command);
-      html += '<button class="modal-btn primary" style="width:100%;margin-top:6px" onclick="executeStart()">▶ Execute</button>';
-      break;
-    case 'agent':
-      html += cfgSelect('mode', 'Mode', c.mode, ['auto','chat','code','search','calc']);
-      html += cfgSelect('provider', 'Provider', c.provider, ['mimo','openrouter','gemini','claude','custom']);
-      html += cfgInput('apiKey', 'API Key', c.apiKey, 'password');
-      html += cfgInput('url', 'URL', c.url);
-      html += cfgInput('model', 'Model', c.model);
-      html += cfgTA('systemPrompt', 'System Prompt', c.systemPrompt);
-      html += cfgTA('headers', 'Headers JSON', c.headers);
-      html += cfgTA('body', 'Body JSON', c.body);
-      html += cfgInput('responsePath', 'Response Path', c.responsePath);
-      break;
-    case 'localai':
-      html += cfgInput('host', 'Host', c.host);
-      html += cfgInput('port', 'Port', c.port);
-      html += cfgSelect('model', 'Model', c.model, ['gemma4:e4b','qwen3.5:4b','qwen3.5:9b','gemma4:12b','qwen3.6:latest']);
-      html += cfgTA('systemPrompt', 'System Prompt', c.systemPrompt);
-      html += cfgTA('bodyTemplate', 'Body JSON Template', c.bodyTemplate);
-      break;
-    case 'prompt':
-      html += cfgTA('template', 'Template (use {{input}}, {{command}})', c.template);
-      html += cfgInput('separator', 'Separator', c.separator);
-      break;
-    case 'search':
-      html += cfgSelect('source', 'Source', c.source, ['duckduckgo','wikipedia','api']);
-      html += cfgInput('apiKey', 'API Key', c.apiKey, 'password');
-      html += cfgInput('apiUrl', 'API URL', c.apiUrl);
-      break;
-    case 'process':
-      html += cfgSelect('operation', 'Operation', c.operation, ['uppercase','lowercase','trim','reverse','json','count','regex','extract']);
-      html += cfgInput('pattern', 'Pattern', c.pattern);
-      html += cfgInput('replaceWith', 'Replace With', c.replaceWith);
-      break;
-    case 'decision':
-      html += cfgSelect('field', 'Field', c.field, ['response','answer','data']);
-      html += cfgSelect('operator', 'Operator', c.operator, ['contains','equals','>','<','>=','<=','regex','ai-smart']);
-      html += cfgInput('value', 'Value', c.value);
-      break;
-    case 'data':
-      html += cfgSelect('mode', 'Mode', c.mode, ['static','store-save','store-load','file-save']);
-      html += cfgTA('content', 'Content', c.content);
-      break;
-    case 'database':
-      html += cfgInput('url', 'URL', c.url);
-      html += cfgSelect('method', 'Method', c.method, ['GET','POST','PUT','DELETE']);
-      html += cfgTA('headers', 'Headers JSON', c.headers);
-      html += cfgTA('body', 'Body JSON', c.body);
-      break;
-    case 'imagegen':
-      html += cfgTA('prompt', 'Prompt', c.prompt);
-      html += cfgInput('width', 'Width', c.width);
-      html += cfgInput('height', 'Height', c.height);
-      break;
-    case 'videogen':
-      html += cfgTA('prompt', 'Prompt', c.prompt);
-      html += cfgInput('duration', 'Duration (s)', c.duration);
-      html += cfgInput('width', 'Width', c.width);
-      html += cfgInput('height', 'Height', c.height);
-      break;
-    case 'tts':
-      html += cfgTA('text', 'Text', c.text);
-      html += cfgSelect('voice', 'Voice', c.voice, ['default','alloy','echo','fable','onyx','nova','shimmer']);
-      break;
-    case 'metrics':
-      html += cfgInput('model', 'Model', c.model);
-      html += cfgTA('prompt', 'Prompt', c.prompt);
-      break;
+function buildConfigFields(n){
+  var c=n.config||{};
+  var html='<hr style="border-color:var(--border);margin:12px 0"><div style="font-size:12px;color:var(--accent);font-weight:700;margin-bottom:10px">Node Configuration</div>';
+  if(c.retryOnFail!==undefined){
+    html+='<div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:12px">';
+    html+='<div style="font-size:12px;color:var(--warning);font-weight:700;margin-bottom:8px">🔄 Retry Settings</div>';
+    html+=cfgSelect('retryOnFail','Retry on Fail',c.retryOnFail?'true':'false',['true','false']);
+    html+=cfgInput('maxRetries','Max Retries',c.maxRetries,'number');
+    html+='</div>';
+  }
+  switch(n.type){
+    case'start':html+=cfgTA('command','Command',c.command);break;
+    case'agent':
+      html+=cfgSelect('mode','Mode',c.mode,['auto','chat','code','search','calc']);
+      html+=cfgSelect('provider','Provider',c.provider,['mimo','openrouter','gemini','claude','openai','custom']);
+      html+=cfgInput('apiKey','API Key',c.apiKey,'password');
+      html+=cfgInput('url','URL',c.url);html+=cfgInput('model','Model',c.model);
+      html+=cfgTA('systemPrompt','System Prompt',c.systemPrompt);
+      html+=cfgTA('headers','Headers JSON',c.headers);html+=cfgTA('body','Body JSON',c.body);
+      html+=cfgInput('responsePath','Response Path',c.responsePath);break;
+    case'localai':
+      html+=cfgInput('host','Host',c.host);html+=cfgInput('port','Port',c.port);
+      html+=cfgSelect('model','Model',c.model,['gemma4:e4b','qwen3.5:4b','qwen3.5:9b','gemma4:12b','qwen3.6:latest']);
+      html+=cfgTA('systemPrompt','System Prompt',c.systemPrompt);
+      html+=cfgTA('bodyTemplate','Body JSON Template',c.bodyTemplate);break;
+    case'prompt':html+=cfgTA('template','Template (use {{input}})',c.template);html+=cfgInput('separator','Separator',c.separator);break;
+    case'search':html+=cfgSelect('source','Source',c.source,['duckduckgo','wikipedia','api']);html+=cfgInput('apiKey','API Key',c.apiKey,'password');break;
+    case'process':html+=cfgSelect('operation','Operation',c.operation,['uppercase','lowercase','trim','reverse','json','count','regex','extract','base64encode','base64decode']);html+=cfgInput('pattern','Pattern',c.pattern);html+=cfgInput('replaceWith','Replace With',c.replaceWith);break;
+    case'decision':html+=cfgSelect('field','Field',c.field,['response','answer','data']);html+=cfgSelect('operator','Operator',c.operator,['contains','equals','>','<','>=','<=','regex','isEmpty','isJSON']);html+=cfgInput('value','Value',c.value);break;
+    case'data':html+=cfgSelect('mode','Mode',c.mode,['static','store-save','store-load']);html+=cfgTA('content','Content',c.content);break;
+    case'database':html+=cfgInput('url','URL',c.url);html+=cfgSelect('method','Method',c.method,['GET','POST','PUT','DELETE','PATCH']);html+=cfgTA('headers','Headers JSON',c.headers);html+=cfgTA('body','Body JSON',c.body);break;
+    case'imagegen':html+=cfgTA('prompt','Prompt',c.prompt);html+=cfgInput('width','Width',c.width);html+=cfgInput('height','Height',c.height);break;
+    case'videogen':html+=cfgTA('prompt','Prompt',c.prompt);html+=cfgInput('duration','Duration (s)',c.duration);html+=cfgInput('width','Width',c.width);html+=cfgInput('height','Height',c.height);break;
+    case'tts':html+=cfgTA('text','Text',c.text);html+=cfgSelect('voice','Voice',c.voice,['default','alloy','echo','fable','onyx','nova','shimmer']);break;
+    case'metrics':html+=cfgInput('model','Model',c.model);html+=cfgTA('prompt','Prompt',c.prompt);break;
+    case'error':html+=cfgSelect('action','Action',c.action,['log','throw','fallback']);html+=cfgTA('fallbackValue','Fallback Value',c.fallbackValue);break;
+    case'retry':html+=cfgInput('maxRetries','Max Retries',c.maxRetries,'number');html+=cfgInput('retryDelay','Retry Delay (ms)',c.retryDelay,'number');break;
+    case'webhook':html+=cfgSelect('method','Method',c.method,['GET','POST','PUT','DELETE']);html+=cfgInput('path','Path',c.path);break;
   }
   return html;
 }
-
-function cfgInput(name, label, val, type) {
-  return '<div class="config-field"><label>'+label+'</label><input id="cfg_'+name+'" value="'+escHtml(String(val||''))+'"'+(type?' type="'+type+'"':'')+'></div>';
+function cfgInput(name,label,val,type){
+  return'<div class="config-field"><label>'+label+'</label><input id="cfg_'+name+'" value="'+escHtml(String(val||''))+'"'+(type?' type="'+type+'"':'')+'></div>';
 }
-function cfgTA(name, label, val) {
-  return '<div class="config-field"><label>'+label+'</label><textarea id="cfg_'+name+'">'+escHtml(String(val||''))+'</textarea></div>';
+function cfgTA(name,label,val){
+  return'<div class="config-field"><label>'+label+'</label><textarea id="cfg_'+name+'">'+escHtml(String(val||''))+'</textarea></div>';
 }
-function cfgSelect(name, label, val, opts) {
-  var h = '<div class="config-field"><label>'+label+'</label><select id="cfg_'+name+'">';
-  opts.forEach(function(o) { h += '<option value="'+o+'"'+(val===o?' selected':'')+'>'+o+'</option>'; });
-  return h + '</select></div>';
+function cfgSelect(name,label,val,opts){
+  var h='<div class="config-field"><label>'+label+'</label><select id="cfg_'+name+'">';
+  opts.forEach(function(o){h+='<option value="'+o+'"'+(val==o?' selected':'')+'>'+o+'</option>'});
+  return h+'</select></div>';
 }
-
-function saveEdit() {
-  var n = nodes.find(function(x) { return x.id === editingNodeId; });
-  if (!n) return;
-  n.title = document.getElementById('editTitle').value;
-  n.desc = document.getElementById('editDesc').value;
-  // Save config fields
-  var fields = document.getElementById('editModalBody').querySelectorAll('[id^="cfg_"]');
-  fields.forEach(function(f) {
-    var key = f.id.replace('cfg_', '');
-    if (f.tagName === 'SELECT') n.config[key] = f.value;
-    else if (f.type === 'number') n.config[key] = Number(f.value) || 0;
-    else n.config[key] = f.value;
+function saveEdit(){
+  var n=nodes.find(function(x){return x.id===editingNodeId});
+  if(!n)return;
+  n.title=document.getElementById('editTitle').value;
+  n.desc=document.getElementById('editDesc').value;
+  document.getElementById('editModalBody').querySelectorAll('[id^="cfg_"]').forEach(function(f){
+    var key=f.id.replace('cfg_','');
+    if(f.tagName==='SELECT')n.config[key]=f.value==='true'?true:f.value==='false'?false:f.value;
+    else if(f.type==='number')n.config[key]=Number(f.value)||0;
+    else n.config[key]=f.value;
   });
-  // Update DOM
-  var el = nodeEls[n.id];
-  if (el) {
-    el.querySelector('.node-title').textContent = n.title;
-    el.querySelector('.node-desc').textContent = n.desc;
-  }
-  closeEdit();
-  addLog('info', 'Updated node #' + n.id);
-  saveToStorage();
+  var el=nodeEls[n.id];
+  if(el){el.querySelector('.node-title').textContent=n.title;el.querySelector('.node-desc').textContent=n.desc}
+  closeEdit();addLog('info','Updated node #'+n.id);saveToStorage();haptic(15);
 }
-
-function deleteNodeById() {
-  var nid2 = editingNodeId;
-  nodes = nodes.filter(function(n) { return n.id !== nid2; });
-  conns = conns.filter(function(c) { return c.from !== nid2 && c.to !== nid2; });
-  if (nodeEls[nid2]) { nodeEls[nid2].remove(); delete nodeEls[nid2]; }
-  rebuildConns();
-  closeEdit();
-  addLog('info', 'Deleted node #' + nid2);
-  saveToStorage();
+function deleteNodeById(){
+  var nid2=editingNodeId;
+  nodes=nodes.filter(function(n){return n.id!==nid2});
+  conns=conns.filter(function(c){return c.from!==nid2&&c.to!==nid2});
+  if(nodeEls[nid2]){nodeEls[nid2].remove();delete nodeEls[nid2]}
+  rebuildConns();closeEdit();addLog('info','Deleted node #'+nid2);saveToStorage();haptic(20);
 }
+function closeEdit(){document.getElementById('editModal').classList.remove('open');editingNodeId=null}
+function escHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 
-function closeEdit() { document.getElementById('editModal').classList.remove('open'); editingNodeId = null; }
-function closeConfig() { document.getElementById('configModal').classList.remove('open'); configNodeId = null; }
-function saveConfig() { closeConfig(); }
-function executeStart() { saveEdit(); runFlow(); }
-
-function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
-
-// Auto Arrange (BFS from Start)
-function autoArrange() {
-  var startNode = nodes.find(function(n) { return n.type === 'start'; });
-  if (!startNode) { showToast('No Start node found'); return; }
-  var visited = {}, levels = {}, queue = [{id: startNode.id, level: 0}];
-  visited[startNode.id] = true;
-  while (queue.length) {
-    var cur = queue.shift();
-    levels[cur.level] = levels[cur.level] || [];
-    levels[cur.level].push(cur.id);
-    conns.forEach(function(c) {
-      if (c.from === cur.id && !visited[c.to]) { visited[c.to] = true; queue.push({id: c.to, level: cur.level + 1}); }
-    });
-  }
-  nodes.forEach(function(n) {
-    if (!visited[n.id]) {
-      var maxLvl = Math.max.apply(null, Object.keys(levels).map(Number)) + 1;
-      levels[maxLvl] = levels[maxLvl] || [];
-      levels[maxLvl].push(n.id);
-    }
+// ===== VALIDATION =====
+function validateFlow(){
+  haptic(10);
+  var errors=[],warnings=[];
+  var startNodes=nodes.filter(function(n){return n.type==='start'});
+  if(startNodes.length===0)errors.push('No Start node found');
+  if(startNodes.length>1)warnings.push('Multiple Start nodes found');
+  if(nodes.filter(function(n){return n.type==='end'}).length===0)warnings.push('No End node found');
+  nodes.forEach(function(n){
+    if(n.type==='start'||n.type==='end')return;
+    if(!conns.some(function(c){return c.to===n.id})&&!conns.some(function(c){return c.from===n.id}))
+      warnings.push('Node "'+n.title+'" is disconnected');
   });
-  var baseX = 100, baseY = 80;
-  Object.keys(levels).forEach(function(lvl) {
-    var ids = levels[lvl];
-    var totalW = ids.length * 180;
-    var startX = baseX + (400 - totalW) / 2;
-    ids.forEach(function(id, i) {
-      var n = nodes.find(function(x) { return x.id === id; });
-      if (n) {
-        n.x = startX + i * 180;
-        n.y = baseY + Number(lvl) * 200;
-        if (nodeEls[n.id]) nodeEls[n.id].style.transform = 'translate(' + n.x + 'px,' + n.y + 'px)';
-      }
+  var html='';
+  if(errors.length>0)html+='<div class="validation-error"><strong>Errors:</strong><ul>'+errors.map(function(e){return'<li>'+e+'</li>'}).join('')+'</ul></div>';
+  if(warnings.length>0)html+='<div class="validation-success"><strong>Warnings:</strong><ul>'+warnings.map(function(w){return'<li>'+w+'</li>'}).join('')+'</ul></div>';
+  if(errors.length===0&&warnings.length===0)html='<div class="validation-success">✅ Flow is valid!</div>';
+  showToast(errors.length===0?'✅ Flow valid':'❌ '+errors.length+' errors');
+  var existing=document.querySelector('.validation-error,.validation-success');
+  if(existing)existing.remove();
+  var div=document.createElement('div');div.innerHTML=html;
+  var el=div.firstElementChild;
+  el.style.cssText='position:fixed;top:'+(100+parseInt(getComputedStyle(document.documentElement).getPropertyValue('--sat')||0))+'px;left:12px;right:12px;z-index:96';
+  document.body.appendChild(el);
+  setTimeout(function(){if(el.parentNode)el.remove()},4000);
+}
+
+// ===== AUTO ARRANGE =====
+function autoArrange(){
+  haptic(10);
+  var startNode=nodes.find(function(n){return n.type==='start'});
+  if(!startNode){showToast('No Start node found');return}
+  var visited={},levels={},queue=[{id:startNode.id,level:0}];visited[startNode.id]=true;
+  while(queue.length){
+    var cur=queue.shift();levels[cur.level]=levels[cur.level]||[];levels[cur.level].push(cur.id);
+    conns.forEach(function(c){if(c.from===cur.id&&!visited[c.to]){visited[c.to]=true;queue.push({id:c.to,level:cur.level+1})}});
+  }
+  nodes.forEach(function(n){
+    if(!visited[n.id]){var maxLvl=Math.max.apply(null,Object.keys(levels).map(Number))+1;levels[maxLvl]=levels[maxLvl]||[];levels[maxLvl].push(n.id)}
+  });
+  var baseX=100,baseY=80;
+  Object.keys(levels).forEach(function(lvl){
+    var ids=levels[lvl],totalW=ids.length*180,startX=baseX+(400-totalW)/2;
+    ids.forEach(function(id,i){
+      var n=nodes.find(function(x){return x.id===id});
+      if(n){n.x=startX+i*180;n.y=baseY+Number(lvl)*200;
+        if(nodeEls[n.id]){nodeEls[n.id].style.left=n.x+'px';nodeEls[n.id].style.top=n.y+'px'}}
     });
   });
-  rebuildConns();
-  addLog('success', 'Auto-arranged nodes');
-  saveToStorage();
+  rebuildConns();addLog('success','Auto-arranged nodes');saveToStorage();
 }
 
-// Templates
-function loadTemplate(name) {
-  addLog('info', 'Loading template: ' + name);
-  showPage('canvas');
-  clearCanvas();
-  setTimeout(function() {
-    var t = TEMPLATES[name];
-    if (!t) { addLog('error', 'Template not found: ' + name); return; }
-    t();
-    autoArrange();
-    addLog('success', 'Template loaded: ' + name);
-    saveToStorage();
-  }, 50);
+// ===== TEMPLATES =====
+function loadTemplate(name){
+  addLog('info','Loading template: '+name);showPage('canvas');clearCanvas();haptic(15);
+  setTimeout(function(){
+    var t=TEMPLATES[name];if(!t){addLog('error','Template not found: '+name);return}
+    t();autoArrange();addLog('success','Template loaded: '+name);saveToStorage();
+  },50);
 }
-
-var TEMPLATES = {
-  'local-ai': function() {
-    var n1 = addNodeAt('start', 200, 80, 'Start');
-    var n2 = addNodeAt('localai', 200, 280, 'Local AI');
-    var n3 = addNodeAt('output', 200, 480, 'Output');
-    connectNodes(n1.id, n2.id);
-    connectNodes(n2.id, n3.id);
-  },
-  'local-ai-media': function() {
-    var n1 = addNodeAt('start', 200, 80, 'Start');
-    var n2 = addNodeAt('localai', 200, 260, 'Local AI');
-    var n3 = addNodeAt('decision', 200, 440, 'Has Media?');
-    var n4 = addNodeAt('imagegen', 80, 620, 'Generate Image');
-    var n5 = addNodeAt('tts', 320, 620, 'Text to Speech');
-    var n6 = addNodeAt('output', 200, 800, 'Output');
-    connectNodes(n1.id, n2.id);
-    connectNodes(n2.id, n3.id);
-    connectNodes(n3.id, n4.id);
-    connectNodes(n3.id, n5.id);
-    connectNodes(n4.id, n6.id);
-    connectNodes(n5.id, n6.id);
-  },
-  'local-ai-multi': function() {
-    var n1 = addNodeAt('start', 200, 80, 'Start');
-    var n2 = addNodeAt('localai', 80, 280, 'Model A');
-    var n3 = addNodeAt('localai', 320, 280, 'Model B');
-    var n4 = addNodeAt('output', 200, 480, 'Compare Output');
-    connectNodes(n1.id, n2.id);
-    connectNodes(n1.id, n3.id);
-    connectNodes(n2.id, n4.id);
-    connectNodes(n3.id, n4.id);
-  },
-  'team-code': function() {
-    var n1 = addNodeAt('start', 200, 80, 'Start');
-    var n2 = addNodeAt('agent', 200, 260, 'Coder');
-    n2.config.mode = 'code';
-    var n3 = addNodeAt('decision', 200, 440, 'Review OK?');
-    n3.config.field = 'response';
-    n3.config.operator = 'contains';
-    n3.config.value = 'PASS';
-    var n4 = addNodeAt('output', 80, 620, 'Output');
-    var n5 = addNodeAt('agent', 320, 620, 'Fixer');
-    n5.config.mode = 'code';
-    connectNodes(n1.id, n2.id);
-    connectNodes(n2.id, n3.id);
-    connectNodes(n3.id, n4.id);
-    connectNodes(n3.id, n5.id);
-    connectNodes(n5.id, n2.id);
-  },
-  'web-summary': function() {
-    var n1 = addNodeAt('start', 200, 80, 'Start');
-    var n2 = addNodeAt('search', 200, 260, 'Search');
-    var n3 = addNodeAt('agent', 200, 440, 'Summarize');
-    var n4 = addNodeAt('output', 200, 620, 'Output');
-    connectNodes(n1.id, n2.id);
-    connectNodes(n2.id, n3.id);
-    connectNodes(n3.id, n4.id);
-  },
-  'code-review': function() {
-    var n1 = addNodeAt('start', 200, 80, 'Start');
-    var n2 = addNodeAt('agent', 200, 260, 'Reviewer');
-    n2.config.mode = 'code';
-    var n3 = addNodeAt('output', 200, 440, 'Review Output');
-    connectNodes(n1.id, n2.id);
-    connectNodes(n2.id, n3.id);
-  },
-  'content-gen': function() {
-    var n1 = addNodeAt('start', 200, 80, 'Start');
-    var n2 = addNodeAt('agent', 200, 260, 'Writer');
-    var n3 = addNodeAt('process', 200, 440, 'Check');
-    n3.config.operation = 'trim';
-    var n4 = addNodeAt('output', 200, 620, 'Output');
-    connectNodes(n1.id, n2.id);
-    connectNodes(n2.id, n3.id);
-    connectNodes(n3.id, n4.id);
-  },
-  'research': function() {
-    var n1 = addNodeAt('start', 200, 80, 'Start');
-    var n2 = addNodeAt('search', 200, 260, 'Search');
-    var n3 = addNodeAt('agent', 200, 440, 'Analyze');
-    var n4 = addNodeAt('agent', 200, 620, 'Summarize');
-    var n5 = addNodeAt('output', 200, 800, 'Output');
-    connectNodes(n1.id, n2.id);
-    connectNodes(n2.id, n3.id);
-    connectNodes(n3.id, n4.id);
-    connectNodes(n4.id, n5.id);
-  },
-  'translate': function() {
-    var n1 = addNodeAt('start', 200, 80, 'Start');
-    var n2 = addNodeAt('agent', 200, 260, 'Translate');
-    var n3 = addNodeAt('process', 200, 440, 'Check');
-    n3.config.operation = 'trim';
-    var n4 = addNodeAt('output', 200, 620, 'Output');
-    connectNodes(n1.id, n2.id);
-    connectNodes(n2.id, n3.id);
-    connectNodes(n3.id, n4.id);
-  },
-  'api-workflow': function() {
-    var n1 = addNodeAt('start', 200, 80, 'Start');
-    var n2 = addNodeAt('database', 200, 260, 'API Call');
-    n2.config.method = 'GET';
-    var n3 = addNodeAt('agent', 200, 440, 'Analyze');
-    var n4 = addNodeAt('output', 200, 620, 'Output');
-    connectNodes(n1.id, n2.id);
-    connectNodes(n2.id, n3.id);
-    connectNodes(n3.id, n4.id);
-  },
-  'big-project': function() {
-    var n1 = addNodeAt('start', 200, 80, 'Start');
-    var n2 = addNodeAt('agent', 200, 260, 'Analyze');
-    var n3 = addNodeAt('agent', 200, 440, 'Design');
-    var n4 = addNodeAt('agent', 200, 620, 'Code');
-    n4.config.mode = 'code';
-    var n5 = addNodeAt('agent', 200, 800, 'Test');
-    n5.config.mode = 'code';
-    var n6 = addNodeAt('output', 200, 980, 'Output');
-    connectNodes(n1.id, n2.id);
-    connectNodes(n2.id, n3.id);
-    connectNodes(n3.id, n4.id);
-    connectNodes(n4.id, n5.id);
-    connectNodes(n5.id, n6.id);
-  },
-  'multimedia-gen': function() {
-    var n1 = addNodeAt('start', 200, 80, 'Start');
-    var n2 = addNodeAt('agent', 200, 260, 'Plan');
-    var n3 = addNodeAt('imagegen', 40, 460, 'Image');
-    var n4 = addNodeAt('videogen', 200, 460, 'Video');
-    var n5 = addNodeAt('tts', 360, 460, 'Speech');
-    var n6 = addNodeAt('output', 200, 660, 'Output');
-    connectNodes(n1.id, n2.id);
-    connectNodes(n2.id, n3.id);
-    connectNodes(n2.id, n4.id);
-    connectNodes(n2.id, n5.id);
-    connectNodes(n3.id, n6.id);
-    connectNodes(n4.id, n6.id);
-    connectNodes(n5.id, n6.id);
-  },
-  'content-pipeline': function() {
-    var n1 = addNodeAt('start', 200, 80, 'Start');
-    var n2 = addNodeAt('agent', 200, 260, 'Write');
-    var n3 = addNodeAt('imagegen', 200, 440, 'Image');
-    var n4 = addNodeAt('tts', 200, 620, 'Speech');
-    var n5 = addNodeAt('output', 200, 800, 'Output');
-    connectNodes(n1.id, n2.id);
-    connectNodes(n2.id, n3.id);
-    connectNodes(n3.id, n4.id);
-    connectNodes(n4.id, n5.id);
-  }
+var TEMPLATES={
+  'local-ai':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('localai',200,280,'Local AI');var n3=addNodeAt('output',200,480,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id)},
+  'local-ai-media':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('localai',200,260,'Local AI');var n3=addNodeAt('decision',200,440,'Has Media?');var n4=addNodeAt('imagegen',80,620,'Generate Image');var n5=addNodeAt('tts',320,620,'Text to Speech');var n6=addNodeAt('output',200,800,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id);connectNodes(n3.id,n5.id);connectNodes(n4.id,n6.id);connectNodes(n5.id,n6.id)},
+  'local-ai-multi':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('localai',80,280,'Model A');var n3=addNodeAt('localai',320,280,'Model B');var n4=addNodeAt('output',200,480,'Compare Output');connectNodes(n1.id,n2.id);connectNodes(n1.id,n3.id);connectNodes(n2.id,n4.id);connectNodes(n3.id,n4.id)},
+  'team-code':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Coder');n2.config.mode='code';var n3=addNodeAt('decision',200,440,'Review OK?');n3.config.field='response';n3.config.operator='contains';n3.config.value='PASS';var n4=addNodeAt('output',80,620,'Output');var n5=addNodeAt('agent',320,620,'Fixer');n5.config.mode='code';connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id);connectNodes(n3.id,n5.id);connectNodes(n5.id,n2.id)},
+  'web-summary':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('search',200,260,'Search');var n3=addNodeAt('agent',200,440,'Summarize');var n4=addNodeAt('output',200,620,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id)},
+  'code-review':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Reviewer');n2.config.mode='code';var n3=addNodeAt('output',200,440,'Review Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id)},
+  'content-gen':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Writer');var n3=addNodeAt('process',200,440,'Check');n3.config.operation='trim';var n4=addNodeAt('output',200,620,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id)},
+  'research':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('search',200,260,'Search');var n3=addNodeAt('agent',200,440,'Analyze');var n4=addNodeAt('agent',200,620,'Summarize');var n5=addNodeAt('output',200,800,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id);connectNodes(n4.id,n5.id)},
+  'translate':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Translate');var n3=addNodeAt('process',200,440,'Check');n3.config.operation='trim';var n4=addNodeAt('output',200,620,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id)},
+  'api-workflow':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('database',200,260,'API Call');n2.config.method='GET';var n3=addNodeAt('agent',200,440,'Analyze');var n4=addNodeAt('output',200,620,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id)},
+  'big-project':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Analyze');var n3=addNodeAt('agent',200,440,'Design');var n4=addNodeAt('agent',200,620,'Code');n4.config.mode='code';var n5=addNodeAt('agent',200,800,'Test');n5.config.mode='code';var n6=addNodeAt('output',200,980,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id);connectNodes(n4.id,n5.id);connectNodes(n5.id,n6.id)},
+  'multimedia-gen':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Plan');var n3=addNodeAt('imagegen',40,460,'Image');var n4=addNodeAt('videogen',200,460,'Video');var n5=addNodeAt('tts',360,460,'Speech');var n6=addNodeAt('output',200,660,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n2.id,n4.id);connectNodes(n2.id,n5.id);connectNodes(n3.id,n6.id);connectNodes(n4.id,n6.id);connectNodes(n5.id,n6.id)},
+  'content-pipeline':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Write');var n3=addNodeAt('imagegen',200,440,'Image');var n4=addNodeAt('tts',200,620,'Speech');var n5=addNodeAt('output',200,800,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id);connectNodes(n4.id,n5.id)},
+  'slack-notify':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'AI Process');var n3=addNodeAt('process',200,440,'Format');n3.config.operation='trim';var n4=addNodeAt('database',200,620,'Send Slack');n4.config.url='https://slack.com/api/chat.postMessage';n4.config.method='POST';var n5=addNodeAt('output',200,800,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id);connectNodes(n4.id,n5.id)},
+  'email automation':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'AI Draft');var n3=addNodeAt('decision',200,440,'Approved?');n3.config.field='response';n3.config.operator='contains';n3.config.value='SEND';var n4=addNodeAt('database',80,620,'Send Email');n4.config.method='POST';var n5=addNodeAt('output',320,620,'Rejected');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id);connectNodes(n3.id,n5.id)},
+  'github-issue':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'AI Analyze');var n3=addNodeAt('process',200,440,'Format');n3.config.operation='json';var n4=addNodeAt('database',200,620,'Create Issue');n4.config.url='https://api.github.com/repos/{owner}/{repo}/issues';n4.config.method='POST';var n5=addNodeAt('output',200,800,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id);connectNodes(n4.id,n5.id)}
 };
 
-// Flow Execution
-var isRunning = false;
-var currentAbortController = null;
-var execStepCount = 0;
-var execTotalSteps = 0;
-
-function showExecStatus(title, detail, step, total) {
-  var el = document.getElementById('execStatus');
-  el.style.display = 'block';
-  document.getElementById('execTitle').textContent = title;
-  document.getElementById('execDetail').textContent = detail;
-  document.getElementById('execStep').textContent = step + '/' + total;
-  var pct = total > 0 ? (step / total * 100) : 0;
-  document.getElementById('execProgressBar').style.width = pct + '%';
+// ===== FLOW EXECUTION =====
+var isRunning=false,currentAbortController=null,execStepCount=0,execTotalSteps=0;
+function showExecStatus(title,detail,step,total){
+  var el=document.getElementById('execStatus');el.style.display='block';
+  document.getElementById('execTitle').textContent=title;
+  document.getElementById('execDetail').textContent=detail;
+  document.getElementById('execStep').textContent=step+'/'+total;
+  document.getElementById('execProgressBar').style.width=(total>0?(step/total*100):0)+'%';
 }
-
-function hideExecStatus() {
-  document.getElementById('execStatus').style.display = 'none';
-  document.getElementById('execProgressBar').style.width = '0%';
+function hideExecStatus(){document.getElementById('execStatus').style.display='none';document.getElementById('execProgressBar').style.width='0%'}
+function updateExecStatus(title,detail){
+  document.getElementById('execTitle').textContent=title;
+  if(detail)document.getElementById('execDetail').textContent+='\n'+detail;
+  var el=document.getElementById('execDetail');el.scrollTop=el.scrollHeight;
 }
-
-function updateExecStatus(title, detail) {
-  document.getElementById('execTitle').textContent = title;
-  if (detail) document.getElementById('execDetail').textContent += '\n' + detail;
-  var el = document.getElementById('execDetail');
-  el.scrollTop = el.scrollHeight;
-}
-
-function stopFlow() {
-  if (currentAbortController) {
-    currentAbortController.abort();
-    currentAbortController = null;
-  }
-  isRunning = false;
-  clearRunningStates();
-  hideExecStatus();
-  document.getElementById('runBtn').style.display = '';
-  document.getElementById('stopBtn').style.display = 'none';
+function stopFlow(){
+  if(currentAbortController){currentAbortController.abort();currentAbortController=null}
+  isRunning=false;clearRunningStates();hideExecStatus();
+  document.getElementById('runBtn').style.display='';document.getElementById('stopBtn').style.display='none';
   document.getElementById('progress').classList.remove('active');
-  addLog('warning', '⏹ Flow stopped by user');
-  showToast('⏹ Flow หยุดแล้ว');
+  addLog('warning','⏹ Flow stopped by user');showToast('⏹ Flow stopped');haptic(50);
 }
-
-function runFlow() {
-  if (nodes.length === 0) { showToast('No nodes on canvas'); addLog('warning', 'No nodes to run'); return; }
-  if (isRunning) { showToast('Already running'); return; }
-  isRunning = true;
-  execStepCount = 0;
-  execTotalSteps = nodes.length;
-  currentAbortController = new AbortController();
-
-  document.getElementById('runBtn').style.display = 'none';
-  document.getElementById('stopBtn').style.display = '';
+function runFlow(){
+  if(nodes.length===0){showToast('No nodes on canvas');return}
+  if(isRunning){showToast('Already running');return}
+  var startNodes=nodes.filter(function(n){return n.type==='start'});
+  if(startNodes.length===0){showToast('No Start node');addLog('error','No Start node');return}
+  isRunning=true;execStepCount=0;execTotalSteps=nodes.length;
+  executionPath=[];nodeExecutionCount={};currentAbortController=new AbortController();
+  currentExecution={id:Date.now(),startTime:new Date().toISOString(),endTime:null,status:'running',nodes:nodes.map(function(n){return{id:n.id,type:n.type,title:n.title,status:'pending'}}),steps:[],error:null};
+  document.getElementById('runBtn').style.display='none';document.getElementById('stopBtn').style.display='';
   document.getElementById('progress').classList.add('active');
-  showExecStatus('🚀 เริ่มทำงาน...', 'กำลังเตรียม flow...', 0, execTotalSteps);
-  addLog('info', '▶ Starting flow execution...');
-
-  var startNode = nodes.find(function(n) { return n.type === 'start'; });
-  if (!startNode) {
-    showToast('No Start node');
-    isRunning = false;
-    hideExecStatus();
-    document.getElementById('runBtn').style.display = '';
-    document.getElementById('stopBtn').style.display = 'none';
+  showExecStatus('🚀 Starting...','Preparing flow...',0,execTotalSteps);
+  addLog('info','▶ Starting flow execution...');haptic(50);
+  var startNode=nodes.find(function(n){return n.type==='start'});
+  var context={input:startNode.config.command||'',response:'',data:null,error:null};
+  executeNode(startNode.id,context).then(function(){
+    isRunning=false;currentAbortController=null;clearRunningStates();hideExecStatus();
+    document.getElementById('runBtn').style.display='';document.getElementById('stopBtn').style.display='none';
     document.getElementById('progress').classList.remove('active');
-    addLog('error', 'No Start node');
-    return;
-  }
-
-  var context = {input: startNode.config.command || '', response: '', data: null, error: null};
-  executeNode(startNode.id, context).then(function() {
-    isRunning = false;
-    currentAbortController = null;
-    clearRunningStates();
-    hideExecStatus();
-    document.getElementById('runBtn').style.display = '';
-    document.getElementById('stopBtn').style.display = 'none';
+    currentExecution.endTime=new Date().toISOString();currentExecution.status='success';
+    executionHistory.unshift(currentExecution);if(executionHistory.length>50)executionHistory.pop();saveExecutionHistory();
+    addLog('success','✅ Flow execution complete');showToast('✅ Flow complete!');haptic([50,50,50]);
+  }).catch(function(err){
+    if(err.name==='AbortError')return;
+    isRunning=false;currentAbortController=null;clearRunningStates();hideExecStatus();
+    document.getElementById('runBtn').style.display='';document.getElementById('stopBtn').style.display='none';
     document.getElementById('progress').classList.remove('active');
-    addLog('success', '✅ Flow execution complete');
-    showToast('✅ Flow ทำงานเสร็จ!');
-  }).catch(function(err) {
-    if (err.name === 'AbortError') return;
-    isRunning = false;
-    currentAbortController = null;
-    clearRunningStates();
-    hideExecStatus();
-    document.getElementById('runBtn').style.display = '';
-    document.getElementById('stopBtn').style.display = 'none';
-    document.getElementById('progress').classList.remove('active');
-    addLog('error', '❌ Flow error: ' + err.message);
-    showToast('❌ Error: ' + err.message);
+    currentExecution.endTime=new Date().toISOString();currentExecution.status='error';currentExecution.error=err.message;
+    executionHistory.unshift(currentExecution);if(executionHistory.length>50)executionHistory.pop();saveExecutionHistory();
+    addLog('error','❌ Flow error: '+err.message);showToast('❌ Error: '+err.message);haptic(100);
   });
 }
-
-function setRunning(nid2, running) {
-  var el = nodeEls[nid2];
-  if (el) el.classList.toggle('running', running);
+function setRunning(nid2,running){var el=nodeEls[nid2];if(el)el.classList.toggle('running',running)}
+function clearRunningStates(){nodes.forEach(function(n){setRunning(n.id,false)})}
+function getOutgoing(nid2){return conns.filter(function(c){return c.from===nid2}).map(function(c){return c.to})}
+function fetchWithRetry(url,options,retries){
+  retries=retries||retryConfig.maxRetries;
+  return new Promise(function(resolve,reject){
+    function attempt(n){fetch(url,options).then(resolve).catch(function(err){
+      if(n<=0)return reject(err);
+      var delay=retryConfig.retryDelay*Math.pow(2,retries-n);
+      addLog('warning','Retry '+(retries-n+1)+'/'+retries+' after '+delay+'ms');
+      setTimeout(function(){attempt(n-1)},delay);
+    })}
+    attempt(retries);
+  });
 }
-
-function clearRunningStates() {
-  nodes.forEach(function(n) { setRunning(n.id, false); });
+function executeNode(nid2,ctx,retryCount){
+  retryCount=retryCount||0;
+  return new Promise(function(resolve,reject){
+    if(!isRunning){resolve();return}
+    if(execStepCount>=MAX_EXECUTION_LIMIT){addLog('error','Execution limit reached');showToast('❌ Too many steps');reject(new Error('Limit reached'));return}
+    var n=nodes.find(function(x){return x.id===nid2});if(!n){resolve();return}
+    if(executionPath.indexOf(nid2)!==-1&&n.type!=='start'){addLog('warning','⛔ Cycle: '+n.title);resolve({value:ctx.response});return}
+    nodeExecutionCount[nid2]=(nodeExecutionCount[nid2]||0)+1;
+    if(nodeExecutionCount[nid2]>MAX_NODE_EXECUTIONS){resolve({value:ctx.response});return}
+    executionPath.push(nid2);setRunning(nid2,true);execStepCount++;
+    if(currentExecution){var nr=currentExecution.nodes.find(function(r){return r.id===n.id});if(nr)nr.status='running'}
+    var m=NODE_META[n.type]||{};
+    showExecStatus((m.icon||'⚙️')+' '+n.title,'Running: '+n.type+' (Step '+execStepCount+'/'+execTotalSteps+')',execStepCount,execTotalSteps);
+    addLog('info','Running: '+n.title+' ('+n.type+')');
+    try{processNode(n,ctx).then(function(result){
+      setRunning(nid2,false);var pi=executionPath.indexOf(nid2);if(pi!==-1)executionPath.splice(pi,1);
+      if(currentExecution){var nr=currentExecution.nodes.find(function(r){return r.id===n.id});if(nr)nr.status='success';currentExecution.steps.push({nodeId:n.id,type:n.type,title:n.title,status:'success',timestamp:new Date().toISOString()})}
+      updateExecStatus('✅ '+n.title+' done','Result: '+(ctx.response||'').substring(0,100));
+      var outIds=getOutgoing(nid2);
+      if(n.type==='decision'){var trueIds=outIds.slice(0,1),falseIds=outIds.slice(1),nextIds=result.branch?trueIds:falseIds;addLog('info','Decision → '+(result.branch?'TRUE':'FALSE'));executeChain(nextIds,ctx,0).then(resolve).catch(reject)}
+      else if(n.type==='output'){showOutput(ctx.response||ctx.input||'No output');executeChain(outIds,ctx,0).then(resolve).catch(reject)}
+      else if(n.type==='end'){updateExecStatus('🏁 Flow ended');resolve()}
+      else if(n.type==='error'){addLog('error','Error handled: '+ctx.error);ctx.error=null;executeChain(outIds,ctx,0).then(resolve).catch(reject)}
+      else{executeChain(outIds,ctx,0).then(resolve).catch(reject)}
+    }).catch(function(err){
+      setRunning(nid2,false);var pi=executionPath.indexOf(nid2);if(pi!==-1)executionPath.splice(pi,1);
+      if(currentExecution){var nr=currentExecution.nodes.find(function(r){return r.id===n.id});if(nr)nr.status='error';currentExecution.steps.push({nodeId:n.id,type:n.type,title:n.title,status:'error',error:err.message,timestamp:new Date().toISOString()})}
+      var maxRetries=(n.config&&n.config.maxRetries)||3;
+      if(n.config&&n.config.retryOnFail&&retryCount<maxRetries){nodeExecutionCount[nid2]--;addLog('warning','Retrying: '+n.title+' ('+(retryCount+1)+'/'+maxRetries+')');setTimeout(function(){executeNode(nid2,ctx,retryCount+1).then(resolve).catch(reject)},1000*(retryCount+1))}
+      else{updateExecStatus('❌ '+n.title+' error',err.message);addLog('error','Error in '+n.title+': '+err.message);var errorNodes=nodes.filter(function(nn){return nn.type==='error'});if(errorNodes.length>0&&!ctx._errorHandled){ctx._errorHandled=true;ctx.error=err.message;executeNode(errorNodes[0].id,ctx,0).then(resolve).catch(reject)}else{reject(err)}}
+    })}catch(e){setRunning(nid2,false);var pi=executionPath.indexOf(nid2);if(pi!==-1)executionPath.splice(pi,1);reject(e)}
+  });
 }
+function executeChain(ids,ctx,idx){if(idx>=ids.length)return Promise.resolve();return executeNode(ids[idx],ctx,0).then(function(){return executeChain(ids,ctx,idx+1)})}
 
-function getOutgoing(nid2) {
-  return conns.filter(function(c) { return c.from === nid2; }).map(function(c) { return c.to; });
-}
-
-function executeNode(nid2, ctx) {
-  return new Promise(function(resolve, reject) {
-    if (!isRunning) { resolve(); return; }
-    var n = nodes.find(function(x) { return x.id === nid2; });
-    if (!n) { resolve(); return; }
-    setRunning(nid2, true);
-    execStepCount++;
-    var m = NODE_META[n.type] || {};
-    showExecStatus(
-      (m.icon || '⚙️') + ' ' + n.title,
-      'กำลังทำงาน: ' + n.type + ' (Step ' + execStepCount + '/' + execTotalSteps + ')',
-      execStepCount,
-      execTotalSteps
-    );
-    addLog('info', 'Running: ' + n.title + ' (' + n.type + ')');
-
-    try {
-      processNode(n, ctx).then(function(result) {
-        setRunning(nid2, false);
-        updateExecStatus('✅ ' + n.title + ' เสร็จ', 'ผลลัพธ์: ' + (ctx.response || '').substring(0, 100));
-        var outIds = getOutgoing(nid2);
-
-        if (n.type === 'decision') {
-          var trueIds = outIds.slice(0, 1);
-          var falseIds = outIds.slice(1);
-          var nextIds = result.branch ? trueIds : falseIds;
-          addLog('info', 'Decision → ' + (result.branch ? 'TRUE' : 'FALSE'));
-          updateExecStatus('🔀 Decision → ' + (result.branch ? 'TRUE ✓' : 'FALSE ✗'));
-          executeChain(nextIds, ctx, 0).then(resolve).catch(reject);
-        } else if (n.type === 'output') {
-          showOutput(ctx.response || ctx.input || 'No output');
-          executeChain(outIds, ctx, 0).then(resolve).catch(reject);
-        } else if (n.type === 'end') {
-          updateExecStatus('🏁 สิ้นสุด flow');
-          resolve();
-        } else {
-          executeChain(outIds, ctx, 0).then(resolve).catch(reject);
-        }
-      }).catch(function(err) {
-        setRunning(nid2, false);
-        updateExecStatus('❌ ' + n.title + ' ผิดพลาด', err.message);
-        addLog('error', 'Error in ' + n.title + ': ' + err.message);
-        reject(err);
-      });
-    } catch(e) {
-      setRunning(nid2, false);
-      reject(e);
+// Fix executeChain - ctx is passed from parent scope
+function processNode(n,ctx){
+  return new Promise(function(resolve,reject){
+    var c=n.config||{};
+    switch(n.type){
+      case'start':ctx.input=c.command||ctx.input||'';addLog('info','Start: '+(ctx.input.substring(0,50)||'(empty)'));resolve({value:ctx.input});break;
+      case'localai':
+        var body={model:c.model||'gemma4:e4b',messages:[{role:'system',content:c.systemPrompt||'You are a helpful assistant.'},{role:'user',content:ctx.input||''}],stream:false};
+        addLog('info','LocalAI: '+c.model);updateExecStatus('🧠 Sending to '+(c.model||'gemma4:e4b')+'...');
+        fetchWithRetry(serverUrl+'/api/ollama/api/chat',{method:'POST',mode:'cors',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:currentAbortController?currentAbortController.signal:undefined},c.maxRetries||3)
+        .then(function(r){return r.json()}).then(function(d){ctx.response=(d.message&&d.message.content)||JSON.stringify(d);ctx.input=ctx.response;addLog('success','LocalAI response');resolve({value:ctx.response})}).catch(function(err){reject(err)});break;
+      case'agent':
+        var agentUrl=c.url||serverUrl+'/api/ollama/api/chat',agentBody={};
+        try{agentBody=JSON.parse(c.body||'{}')}catch(e){}
+        if(!agentBody.model)agentBody.model=c.model||selectedModel;
+        if(!agentBody.messages)agentBody.messages=[{role:'user',content:ctx.input||''}];
+        if(c.systemPrompt)agentBody.messages.unshift({role:'system',content:c.systemPrompt});
+        agentBody.stream=false;var agentHeaders={'Content-Type':'application/json'};
+        try{var h=JSON.parse(c.headers||'{}');Object.assign(agentHeaders,h)}catch(e){}
+        addLog('info','Agent: '+c.provider+' → '+agentUrl);updateExecStatus('🤖 Sending to '+(c.provider||'AI')+'...');
+        fetchWithRetry(agentUrl,{method:'POST',mode:'cors',headers:agentHeaders,body:JSON.stringify(agentBody),signal:currentAbortController?currentAbortController.signal:undefined},c.maxRetries||3)
+        .then(function(r){return r.json()}).then(function(d){
+          var resp='';if(d.message&&d.message.content)resp=d.message.content;else if(d.choices&&d.choices[0])resp=d.choices[0].message?d.choices[0].message.content:d.choices[0].text;else resp=JSON.stringify(d);
+          if(c.responsePath){var parts=c.responsePath.split('.'),val=d;parts.forEach(function(p){if(val)val=val[p]});if(val!==undefined)resp=typeof val==='string'?val:JSON.stringify(val)}
+          ctx.response=resp;ctx.input=resp;addLog('success','Agent response');resolve({value:resp})
+        }).catch(function(err){reject(err)});break;
+      case'prompt':var tpl=c.template||'{{input}}';var result=tpl.replace(/\{\{input\}\}/g,ctx.input||'').replace(/\{\{command\}\}/g,ctx.input||'');ctx.response=result;ctx.input=result;resolve({value:result});break;
+      case'search':
+        addLog('info','Search: '+c.source);updateExecStatus('🔍 Searching...');
+        if(c.source==='wikipedia'){var q=encodeURIComponent(ctx.input||'');fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+q,{mode:'cors',signal:currentAbortController?currentAbortController.signal:undefined}).then(function(r){return r.json()}).then(function(d){ctx.response=d.extract||'No results';ctx.input=ctx.response;resolve({value:ctx.response})}).catch(function(){ctx.response='Search failed';resolve({value:''})})}
+        else{ctx.response='[Search results for: '+(ctx.input||'')+']';ctx.input=ctx.response;resolve({value:ctx.response})}break;
+      case'process':
+        var input=ctx.input||'',output='';
+        switch(c.operation){case'uppercase':output=input.toUpperCase();break;case'lowercase':output=input.toLowerCase();break;case'trim':output=input.trim();break;case'reverse':output=input.split('').reverse().join('');break;case'count':output=String(input.length);break;case'json':try{output=JSON.stringify(JSON.parse(input),null,2)}catch(e){output=input}break;case'regex':try{output=input.replace(new RegExp(c.pattern,'g'),c.replaceWith||'')}catch(e){output=input}break;case'extract':try{var m=input.match(new RegExp(c.pattern));output=m?m[0]:''}catch(e){output=input}break;case'base64encode':output=btoa(unescape(encodeURIComponent(input)));break;case'base64decode':output=decodeURIComponent(escape(atob(input)));break;default:output=input}
+        ctx.response=output;ctx.input=output;resolve({value:output});break;
+      case'decision':
+        var field=ctx[c.field]||ctx.response||ctx.input||'',val=c.value,result2=false;
+        switch(c.operator){case'contains':result2=field.indexOf(val)>=0;break;case'equals':result2=field===val;break;case'>':result2=Number(field)>Number(val);break;case'<':result2=Number(field)<Number(val);break;case'>=':result2=Number(field)>=Number(val);break;case'<=':result2=Number(field)<=Number(val);break;case'regex':try{result2=new RegExp(val).test(field)}catch(e){result2=false}break;case'isEmpty':result2=!field||field.trim()==='';break;case'isJSON':try{JSON.parse(field);result2=true}catch(e){result2=false}break;default:result2=!!field}
+        resolve({branch:result2});break;
+      case'data':if(c.mode==='store-save'){try{localStorage.setItem('fb_data_'+n.id,c.content||ctx.input)}catch(e){}ctx.response=c.content||ctx.input}else if(c.mode==='store-load'){ctx.response=localStorage.getItem('fb_data_'+n.id)||'';ctx.input=ctx.response}else{ctx.response=c.content||'';ctx.input=ctx.response}resolve({value:ctx.response});break;
+      case'database':
+        var dbHeaders={'Content-Type':'application/json'};try{dbHeaders=JSON.parse(c.headers||'{}')}catch(e){}var dbBody={};try{dbBody=JSON.parse(c.body||'{}')}catch(e){}if(!dbBody.data&&ctx.input)dbBody.data=ctx.input;
+        if(c.url){fetchWithRetry(c.url,{method:c.method,mode:'cors',headers:dbHeaders,body:c.method!=='GET'?JSON.stringify(dbBody):undefined,signal:currentAbortController?currentAbortController.signal:undefined},c.maxRetries||3).then(function(r){return r.json()}).then(function(d){ctx.response=JSON.stringify(d);ctx.input=ctx.response;resolve({value:ctx.response})}).catch(function(err){reject(err)})}
+        else{ctx.response='[No URL configured]';resolve({value:ctx.response})}break;
+      case'imagegen':ctx.response='[Image: '+(c.prompt||ctx.input)+']';resolve({value:ctx.response});break;
+      case'videogen':ctx.response='[Video: '+(c.prompt||ctx.input)+']';resolve({value:ctx.response});break;
+      case'tts':ctx.response='[TTS: '+(c.text||ctx.input)+']';resolve({value:ctx.response});break;
+      case'metrics':ctx.response='[Metrics: '+(c.model||selectedModel)+']';resolve({value:ctx.response});break;
+      case'output':showOutput(ctx.response||ctx.input||'No output');resolve({value:ctx.response});break;
+      case'end':resolve({value:ctx.response});break;
+      case'error':addLog('error','Error handled: '+(ctx.error||'Unknown'));if(c.action==='fallback'){ctx.response=c.fallbackValue||'';ctx.input=ctx.response}resolve({value:ctx.response});break;
+      case'retry':setTimeout(function(){resolve({value:ctx.response})},c.retryDelay||1000);break;
+      case'webhook':ctx.response='[Webhook: '+c.path+']';resolve({value:ctx.response});break;
+      default:resolve({value:''});
     }
   });
 }
 
-function executeChain(ids, ctx, idx) {
-  if (idx >= ids.length) return Promise.resolve();
-  return executeNode(ids[idx], ctx).then(function() {
-    return executeChain(ids, ctx, idx + 1);
-  });
+// ===== CHAT =====
+function send(){
+  var input=document.getElementById('chatInput'),text=input.value.trim();
+  if(!text||!isConnected)return;
+  selectedModel=document.getElementById('modelSelect').value;
+  if(!selectedModel){showToast('Select a model first');return}
+  addMessage('user',text);input.value='';addLog('info','User: '+text.substring(0,80));sendToAI(text);haptic(10);
 }
-
-function processNode(n, ctx) {
-  return new Promise(function(resolve, reject) {
-    var c = n.config || {};
-    switch(n.type) {
-      case 'start':
-        ctx.input = c.command || ctx.input || '';
-        addLog('info', 'Start input: ' + (ctx.input.substring(0, 50) || '(empty)'));
-        resolve({value: ctx.input});
-        break;
-
-      case 'localai':
-        var body = {
-          model: c.model || 'gemma4:e4b',
-          messages: [
-            {role: 'system', content: c.systemPrompt || 'You are a helpful assistant.'},
-            {role: 'user', content: ctx.input || ''}
-          ],
-          stream: false
-        };
-        addLog('info', 'LocalAI: ' + c.model);
-        updateExecStatus('🧠 ส่งไปยัง ' + (c.model || 'gemma4:e4b') + '...');
-        fetch(serverUrl + '/api/ollama/api/chat', {
-          method: 'POST', mode: 'cors',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify(body),
-          signal: currentAbortController ? currentAbortController.signal : undefined
-        })
-        .then(function(r) { return r.json(); })
-        .then(function(d) {
-          ctx.response = (d.message && d.message.content) || JSON.stringify(d);
-          ctx.input = ctx.response;
-          addLog('success', 'LocalAI response received');
-          resolve({value: ctx.response});
-        })
-        .catch(function(err) { reject(err); });
-        break;
-
-      case 'agent':
-        var agentUrl = c.url || serverUrl + '/api/ollama/api/chat';
-        var agentBody = {};
-        try { agentBody = JSON.parse(c.body || '{}'); } catch(e) {}
-        if (!agentBody.model) agentBody.model = c.model || selectedModel;
-        if (!agentBody.messages) agentBody.messages = [{role: 'user', content: ctx.input || ''}];
-        if (c.systemPrompt) agentBody.messages.unshift({role: 'system', content: c.systemPrompt});
-        agentBody.stream = false;
-        var agentHeaders = {'Content-Type': 'application/json'};
-        try { var h = JSON.parse(c.headers || '{}'); Object.assign(agentHeaders, h); } catch(e) {}
-        addLog('info', 'Agent: ' + c.provider + ' → ' + agentUrl);
-        updateExecStatus('🤖 ส่งไปยัง ' + (c.provider || 'AI') + '...');
-        fetch(agentUrl, {method:'POST', mode:'cors', headers: agentHeaders, body: JSON.stringify(agentBody), signal: currentAbortController ? currentAbortController.signal : undefined})
-        .then(function(r) { return r.json(); })
-        .then(function(d) {
-          var resp = '';
-          if (d.message && d.message.content) resp = d.message.content;
-          else if (d.choices && d.choices[0]) resp = d.choices[0].message ? d.choices[0].message.content : d.choices[0].text;
-          else resp = JSON.stringify(d);
-          if (c.responsePath) {
-            var parts = c.responsePath.split('.');
-            var val = d;
-            parts.forEach(function(p) { if (val) val = val[p]; });
-            if (val !== undefined) resp = typeof val === 'string' ? val : JSON.stringify(val);
-          }
-          ctx.response = resp;
-          ctx.input = resp;
-          addLog('success', 'Agent response received');
-          resolve({value: resp});
-        })
-        .catch(function(err) { reject(err); });
-        break;
-
-      case 'prompt':
-        var tpl = c.template || '{{input}}';
-        var result = tpl.replace(/\{\{input\}\}/g, ctx.input || '').replace(/\{\{command\}\}/g, ctx.input || '');
-        ctx.response = result;
-        ctx.input = result;
-        addLog('info', 'Prompt built');
-        resolve({value: result});
-        break;
-
-      case 'search':
-        addLog('info', 'Search: ' + c.source);
-        updateExecStatus('🔍 กำลังค้นหา...');
-        if (c.source === 'wikipedia') {
-          var q = encodeURIComponent(ctx.input || '');
-          fetch('https://en.wikipedia.org/api/rest_v1/page/summary/' + q, {mode:'cors', signal: currentAbortController ? currentAbortController.signal : undefined})
-          .then(function(r) { return r.json(); })
-          .then(function(d) {
-            ctx.response = d.extract || 'No results';
-            ctx.input = ctx.response;
-            addLog('success', 'Search results received');
-            resolve({value: ctx.response});
-          })
-          .catch(function() {
-            ctx.response = 'Search failed';
-            resolve({value: ''});
-          });
-        } else {
-          ctx.response = '[Search results for: ' + (ctx.input || '') + ']';
-          ctx.input = ctx.response;
-          addLog('info', 'Search placeholder');
-          resolve({value: ctx.response});
-        }
-        break;
-
-      case 'process':
-        var input = ctx.input || '';
-        var output = '';
-        switch(c.operation) {
-          case 'uppercase': output = input.toUpperCase(); break;
-          case 'lowercase': output = input.toLowerCase(); break;
-          case 'trim': output = input.trim(); break;
-          case 'reverse': output = input.split('').reverse().join(''); break;
-          case 'count': output = String(input.length); break;
-          case 'json':
-            try { output = JSON.stringify(JSON.parse(input), null, 2); } catch(e) { output = input; }
-            break;
-          case 'regex':
-            try { output = input.replace(new RegExp(c.pattern, 'g'), c.replaceWith || ''); } catch(e) { output = input; }
-            break;
-          case 'extract':
-            try {
-              var m = input.match(new RegExp(c.pattern));
-              output = m ? m[0] : '';
-            } catch(e) { output = input; }
-            break;
-          default: output = input;
-        }
-        ctx.response = output;
-        ctx.input = output;
-        addLog('info', 'Process: ' + c.operation);
-        resolve({value: output});
-        break;
-
-      case 'decision':
-        var field = ctx[c.field] || ctx.response || ctx.input || '';
-        var val = c.value;
-        var result2 = false;
-        switch(c.operator) {
-          case 'contains': result2 = field.indexOf(val) >= 0; break;
-          case 'equals': result2 = field === val; break;
-          case '>': result2 = Number(field) > Number(val); break;
-          case '<': result2 = Number(field) < Number(val); break;
-          case '>=': result2 = Number(field) >= Number(val); break;
-          case '<=': result2 = Number(field) <= Number(val); break;
-          case 'regex': try { result2 = new RegExp(val).test(field); } catch(e) { result2 = false; } break;
-          case 'ai-smart': result2 = field.length > 0 && field.indexOf('error') < 0; break;
-          default: result2 = !!field;
-        }
-        resolve({branch: result2});
-        break;
-
-      case 'data':
-        if (c.mode === 'store-save') {
-          try { localStorage.setItem('fb_data_' + n.id, c.content || ctx.input); } catch(e) {}
-          ctx.response = c.content || ctx.input;
-        } else if (c.mode === 'store-load') {
-          ctx.response = localStorage.getItem('fb_data_' + n.id) || '';
-          ctx.input = ctx.response;
-        } else if (c.mode === 'file-save') {
-          ctx.response = c.content || ctx.input;
-        } else {
-          ctx.response = c.content || '';
-          ctx.input = ctx.response;
-        }
-        addLog('info', 'Data: ' + c.mode);
-        resolve({value: ctx.response});
-        break;
-
-      case 'database':
-        var dbHeaders = {'Content-Type': 'application/json'};
-        try { dbHeaders = JSON.parse(c.headers || '{}'); } catch(e) {}
-        var dbBody = {};
-        try { dbBody = JSON.parse(c.body || '{}'); } catch(e) {}
-        if (!dbBody.data && ctx.input) dbBody.data = ctx.input;
-        addLog('info', 'Database: ' + c.method + ' ' + c.url);
-        updateExecStatus('🗄️ เรียก API: ' + c.method + '...');
-        if (c.url) {
-          fetch(c.url, {method:c.method, mode:'cors', headers: dbHeaders, body: c.method !== 'GET' ? JSON.stringify(dbBody) : undefined, signal: currentAbortController ? currentAbortController.signal : undefined})
-          .then(function(r) { return r.json(); })
-          .then(function(d) {
-            ctx.response = JSON.stringify(d);
-            ctx.input = ctx.response;
-            addLog('success', 'API response received');
-            resolve({value: ctx.response});
-          })
-          .catch(function(err) { reject(err); });
-        } else {
-          ctx.response = '[No URL configured]';
-          resolve({value: ctx.response});
-        }
-        break;
-
-      case 'imagegen':
-        addLog('info', 'ImageGen: ' + (c.prompt || ctx.input));
-        ctx.response = '[Image would be generated: ' + (c.prompt || ctx.input) + ']';
-        resolve({value: ctx.response});
-        break;
-
-      case 'videogen':
-        addLog('info', 'VideoGen: ' + (c.prompt || ctx.input));
-        ctx.response = '[Video would be generated: ' + (c.prompt || ctx.input) + ']';
-        resolve({value: ctx.response});
-        break;
-
-      case 'tts':
-        addLog('info', 'TTS: ' + (c.text || ctx.input));
-        ctx.response = '[TTS would speak: ' + (c.text || ctx.input) + ']';
-        resolve({value: ctx.response});
-        break;
-
-      case 'metrics':
-        addLog('info', 'Metrics for model: ' + (c.model || selectedModel));
-        ctx.response = '[Metrics for ' + (c.model || selectedModel) + ']';
-        resolve({value: ctx.response});
-        break;
-
-      case 'output':
-        showOutput(ctx.response || ctx.input || 'No output');
-        resolve({value: ctx.response});
-        break;
-
-      case 'end':
-        resolve({value: ctx.response});
-        break;
-
-      default:
-        resolve({value: ''});
-    }
-  });
-}
-
-// Chat
-function send() {
-  var input = document.getElementById('chatInput');
-  var text = input.value.trim();
-  if (!text || !isConnected) return;
-  selectedModel = document.getElementById('modelSelect').value;
-  if (!selectedModel) { showToast('Select a model first'); addLog('warning', 'No model selected'); return; }
-  addMessage('user', text);
-  input.value = '';
-  addLog('info', 'User: ' + text.substring(0, 80));
-  sendToAI(text);
-}
-
-function sendToAI(text) {
-  var input = document.getElementById('chatInput');
-  input.disabled = true;
-  document.getElementById('sendBtn').disabled = true;
-  var thinking = document.createElement('div');
-  thinking.className = 'thinking';
-  thinking.id = 'thinking';
-  thinking.innerHTML = '<span></span><span></span><span></span>';
+function sendToAI(text){
+  var input=document.getElementById('chatInput');input.disabled=true;document.getElementById('sendBtn').disabled=true;
+  var thinking=document.createElement('div');thinking.className='thinking';thinking.id='thinking';
+  thinking.innerHTML='<span></span><span></span><span></span>';
   document.getElementById('chatArea').appendChild(thinking);
-  var ca = document.getElementById('chatArea');
-  ca.scrollTop = ca.scrollHeight;
+  var ca=document.getElementById('chatArea');ca.scrollTop=ca.scrollHeight;
   document.getElementById('progress').classList.add('active');
-
-  fetch(serverUrl + '/api/ollama/api/chat', {
-    method: 'POST', mode: 'cors',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({model: selectedModel, messages: [{role:'user', content: text}], stream: false})
-  })
-  .then(function(r) { return r.json(); })
-  .then(function(d) {
-    var thinkingEl = document.getElementById('thinking');
-    if (thinkingEl) thinkingEl.remove();
-    document.getElementById('progress').classList.remove('active');
-    input.disabled = false;
-    document.getElementById('sendBtn').disabled = false;
-    if (d.message && d.message.content) {
-      addMessage('assistant', d.message.content);
-      addLog('success', 'Response received');
-    } else {
-      addMessage('error', 'No response');
-      addLog('error', 'Invalid response');
-    }
-  })
-  .catch(function(err) {
-    var thinkingEl = document.getElementById('thinking');
-    if (thinkingEl) thinkingEl.remove();
-    document.getElementById('progress').classList.remove('active');
-    input.disabled = false;
-    document.getElementById('sendBtn').disabled = false;
-    addMessage('error', 'Error: ' + err.message);
-    addLog('error', err.message);
+  fetch(serverUrl+'/api/ollama/api/chat',{method:'POST',mode:'cors',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:selectedModel,messages:[{role:'user',content:text}],stream:false})})
+  .then(function(r){return r.json()}).then(function(d){
+    var te=document.getElementById('thinking');if(te)te.remove();
+    document.getElementById('progress').classList.remove('active');input.disabled=false;document.getElementById('sendBtn').disabled=false;
+    if(d.message&&d.message.content){addMessage('assistant',d.message.content);addLog('success','Response received');haptic(20)}
+    else{addMessage('error','No response')}
+  }).catch(function(err){
+    var te=document.getElementById('thinking');if(te)te.remove();
+    document.getElementById('progress').classList.remove('active');input.disabled=false;document.getElementById('sendBtn').disabled=false;
+    addMessage('error','Error: '+err.message);addLog('error',err.message);haptic(100);
   });
 }
-
-function addMessage(role, content) {
-  var chatArea = document.getElementById('chatArea');
-  var empty = chatArea.querySelector('.chat-empty');
-  if (empty) empty.remove();
-  var msg = document.createElement('div');
-  msg.className = 'msg ' + role;
-  var time = new Date().toLocaleTimeString('en-US', {hour12:false,hour:'2-digit',minute:'2-digit'});
-  if (role === 'assistant') {
-    var preview = content.length > 200 ? content.substring(0, 200) + '...' : content;
-    msg.innerHTML = '<div>' + escHtml(preview).replace(/\n/g, '<br>') + '</div><div class="msg-time">' + time + ' | tap to view full</div>';
-    msg.onclick = function() { showOutput(content); };
-  } else if (role === 'error') {
-    msg.innerHTML = '<div>' + escHtml(content) + '</div><div class="msg-time">' + time + '</div>';
-  } else {
-    msg.innerHTML = '<div>' + escHtml(content) + '</div><div class="msg-time">' + time + '</div>';
-  }
-  chatArea.appendChild(msg);
-  chatArea.scrollTop = chatArea.scrollHeight;
+function addMessage(role,content){
+  var chatArea=document.getElementById('chatArea'),empty=chatArea.querySelector('.chat-empty');if(empty)empty.remove();
+  var msg=document.createElement('div');msg.className='msg '+role;
+  var time=new Date().toLocaleTimeString('en-US',{hour12:false,hour:'2-digit',minute:'2-digit'});
+  if(role==='assistant'){var preview=content.length>200?content.substring(0,200)+'...':content;msg.innerHTML='<div>'+escHtml(preview).replace(/\n/g,'<br>')+'</div><div class="msg-time">'+time+' | tap to view full</div>';msg.onclick=function(){showOutput(content)}}
+  else if(role==='error'){msg.innerHTML='<div>'+escHtml(content)+'</div><div class="msg-time">'+time+'</div>'}
+  else{msg.innerHTML='<div>'+escHtml(content)+'</div><div class="msg-time">'+time+'</div>'}
+  chatArea.appendChild(msg);chatArea.scrollTop=chatArea.scrollHeight;
 }
 
-// Output Modal
-function showOutput(content) {
-  var modalBody = document.getElementById('modalBody');
-  var pre = document.getElementById('outputContent');
-  pre.textContent = content;
-  var existingFrame = modalBody.querySelector('.html-preview');
-  if (existingFrame) existingFrame.remove();
-  if (content && (content.indexOf('<html') >= 0 || content.indexOf('<div') >= 0 || content.indexOf('<body') >= 0)) {
-    var iframe = document.createElement('iframe');
-    iframe.className = 'html-preview';
-    iframe.sandbox = 'allow-scripts';
-    modalBody.appendChild(iframe);
-    iframe.srcdoc = content;
-  }
+// ===== OUTPUT MODAL =====
+var outputTimestamp='';
+function showOutput(content){
+  currentOutputContent=content||'';outputViewMode='raw';haptic(10);
+  outputTimestamp=new Date().toLocaleString('th-TH');
+  var modalBody=document.getElementById('modalBody');
+  modalBody.querySelectorAll('.html-preview,.markdown-preview,.json-preview').forEach(function(el){el.remove()});
+  document.getElementById('outputContent').textContent=currentOutputContent;
+  document.getElementById('outputContent').style.display='block';
+  // Update info bar
+  var chars=currentOutputContent.length;
+  var lines=currentOutputContent.split('\n').length;
+  var words=currentOutputContent.split(/\s+/).filter(function(w){return w.length>0}).length;
+  var bytes=new Blob([currentOutputContent]).size;
+  var sizeStr=bytes>1024?Math.round(bytes/1024)+' KB':bytes+' B';
+  document.getElementById('outputChars').textContent='Characters: '+chars;
+  document.getElementById('outputLines').textContent='Lines: '+lines;
+  document.getElementById('outputWords').textContent='Words: '+words;
+  document.getElementById('outputSize').textContent='Size: '+sizeStr;
+  document.getElementById('outputTime').textContent='Time: '+outputTimestamp;
+  document.querySelectorAll('.view-mode-btn').forEach(function(btn){btn.classList.remove('active');if(btn.dataset.mode==='raw')btn.classList.add('active')});
   document.getElementById('outputModal').classList.add('open');
 }
-
-function closeOutput() { document.getElementById('outputModal').classList.remove('open'); }
-
-function copyOutput() {
-  var text = document.getElementById('outputContent').textContent;
-  if (navigator.clipboard) {
-    navigator.clipboard.writeText(text);
-  } else {
-    var ta = document.createElement('textarea');
-    ta.value = text;
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand('copy');
-    ta.remove();
-  }
-  addLog('success', 'Copied to clipboard');
-  showToast('Copied!');
+function setOutputViewMode(mode){
+  outputViewMode=mode;haptic(5);
+  var modalBody=document.getElementById('modalBody'),pre=document.getElementById('outputContent');
+  modalBody.querySelectorAll('.html-preview,.markdown-preview,.json-preview').forEach(function(el){el.remove()});
+  if(mode==='preview'){
+    if(currentOutputContent&&(currentOutputContent.indexOf('<html')>=0||currentOutputContent.indexOf('<div')>=0||currentOutputContent.indexOf('<body')>=0||currentOutputContent.indexOf('<!DOCTYPE')>=0)){
+      var iframe=document.createElement('iframe');iframe.className='html-preview';iframe.sandbox='allow-scripts';
+      iframe.style.cssText='width:100%;height:400px;border:1px solid var(--border);border-radius:8px;background:white';
+      modalBody.appendChild(iframe);iframe.srcdoc=currentOutputContent;pre.style.display='none';
+    }else{pre.style.display='block';showToast('Not HTML content');outputViewMode='raw'}
+  }else if(mode==='markdown'){
+    var mdDiv=document.createElement('div');mdDiv.className='markdown-preview';
+    mdDiv.style.cssText='padding:12px;background:var(--card);border:1px solid var(--border);border-radius:10px;font-size:13px;line-height:1.6;max-height:400px;overflow-y:auto';
+    mdDiv.innerHTML=renderMarkdown(currentOutputContent);modalBody.appendChild(mdDiv);pre.style.display='none';
+  }else if(mode==='json'){
+    var jsonDiv=document.createElement('div');jsonDiv.className='json-preview';
+    jsonDiv.style.cssText='padding:12px;background:var(--input-bg);border:1px solid var(--border);border-radius:10px;font-size:12px;line-height:1.5;max-height:400px;overflow:auto;font-family:monospace;white-space:pre-wrap';
+    try{var parsed=JSON.parse(currentOutputContent);jsonDiv.innerHTML=syntaxHighlight(JSON.stringify(parsed,null,2))}catch(e){jsonDiv.textContent=currentOutputContent}
+    modalBody.appendChild(jsonDiv);pre.style.display='none';
+  }else{pre.style.display='block';pre.textContent=currentOutputContent}
+  document.querySelectorAll('.view-mode-btn').forEach(function(btn){btn.classList.remove('active');if(btn.dataset.mode===mode)btn.classList.add('active')});
 }
-
-// LocalStorage Persistence
-function saveToStorage() {
-  try {
-    localStorage.setItem('fb_nodes', JSON.stringify(nodes));
-    localStorage.setItem('fb_conns', JSON.stringify(conns));
-    localStorage.setItem('fb_nid', String(nid));
-  } catch(e) {}
+function syntaxHighlight(json){
+  json=json.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return json.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,function(match){
+    var style='color:#e4e6f0';
+    if(/^"/.test(match)){if(/:$/.test(match)){style='color:#6c5ce7'}else{style='color:#00b894'}}
+    else if(/true|false/.test(match)){style='color:#fdcb6e'}
+    else if(/null/.test(match)){style='color:#ff6b6b'}
+    return'<span style="'+style+'">'+match+'</span>'});
 }
-
-function loadFromStorage() {
-  try {
-    var savedNodes = localStorage.getItem('fb_nodes');
-    var savedConns = localStorage.getItem('fb_conns');
-    var savedNid = localStorage.getItem('fb_nid');
-    if (savedNodes) {
-      nodes = JSON.parse(savedNodes);
-      conns = JSON.parse(savedConns || '[]');
-      nid = Number(savedNid || '0');
-      nodes.forEach(function(n) {
-        if (!n.config) n.config = getDefaultConfig(n.type);
-        drawNode(n);
+function renderMarkdown(text){
+  if(!text)return'';var html=escHtml(text);
+  html=html.replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>');html=html.replace(/\*(.*?)\*/g,'<em>$1</em>');
+  html=html.replace(/`(.*?)`/g,'<code style="background:var(--input-bg);padding:2px 6px;border-radius:4px;font-size:12px">$1</code>');
+  html=html.replace(/```([\s\S]*?)```/g,'<pre style="background:var(--input-bg);padding:10px;border-radius:6px;overflow-x:auto;font-size:12px">$1</pre>');
+  html=html.replace(/^### (.*$)/gm,'<h3 style="font-size:14px;margin:10px 0 5px">$1</h3>');
+  html=html.replace(/^## (.*$)/gm,'<h2 style="font-size:16px;margin:12px 0 5px">$1</h2>');
+  html=html.replace(/^# (.*$)/gm,'<h1 style="font-size:18px;margin:14px 0 5px">$1</h1>');
+  html=html.replace(/^- (.*$)/gm,'<li style="margin-left:20px">$1</li>');html=html.replace(/\n/g,'<br>');
+  return html;
+}
+function closeOutput(){document.getElementById('outputModal').classList.remove('open');outputViewMode='raw'}
+function copyOutput(){
+  if(navigator.clipboard){navigator.clipboard.writeText(currentOutputContent).then(function(){showToast('✅ Copied');haptic(20)})}
+  else{var ta=document.createElement('textarea');ta.value=currentOutputContent;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();showToast('✅ Copied');haptic(20)}
+}
+function downloadOutput(){
+  var blob=new Blob([currentOutputContent],{type:'text/plain;charset=utf-8'});var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');a.href=url;a.download='output-'+Date.now()+'.txt';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+  showToast('✅ บันทึก .txt แล้ว');haptic(20);addLog('success','Downloaded output as .txt');
+}
+function downloadOutputJSON(){
+  var jsonStr=currentOutputContent;
+  try{jsonStr=JSON.stringify(JSON.parse(currentOutputContent),null,2)}catch(e){}
+  var blob=new Blob([jsonStr],{type:'application/json;charset=utf-8'});var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');a.href=url;a.download='output-'+Date.now()+'.json';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+  showToast('✅ บันทึก .json แล้ว');haptic(20);addLog('success','Downloaded output as .json');
+}
+function downloadOutputHTML(){
+  var html='<!DOCTYPE html><html><head><meta charset="UTF-8"><title>FlowBuilder Output</title><style>body{font-family:sans-serif;max-width:800px;margin:40px auto;padding:20px;background:#f5f5f5}pre{background:#1e2030;color:#e4e6f0;padding:16px;border-radius:8px;overflow-x:auto;font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word}h1{font-size:20px;color:#333}.meta{color:#888;font-size:12px;margin-bottom:20px}</style></head><body><h1>📤 FlowBuilder Output</h1><div class="meta">Generated: '+outputTimestamp+' | Characters: '+currentOutputContent.length+'</div><pre>'+currentOutputContent.replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</pre></body></html>';
+  var blob=new Blob([html],{type:'text/html;charset=utf-8'});var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');a.href=url;a.download='output-'+Date.now()+'.html';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+  showToast('✅ บันทึก .html แล้ว');haptic(20);addLog('success','Downloaded output as .html');
+}
+function downloadOutputCSV(){
+  var csvContent='';var rows=[];
+  // Try to parse as JSON array
+  try{
+    var data=JSON.parse(currentOutputContent);
+    if(Array.isArray(data)){
+      // Array of objects
+      if(data.length>0){
+        var headers=Object.keys(data[0]);
+        rows.push(headers.join(','));
+        data.forEach(function(row){
+          rows.push(headers.map(function(h){return '"'+String(row[h]||'').replace(/"/g,'""')+'"'}).join(','));
+        });
+      }
+    }else if(typeof data==='object'){
+      // Single object - key:value pairs
+      rows.push('Key,Value');
+      Object.keys(data).forEach(function(k){
+        var v=typeof data[k]==='object'?JSON.stringify(data[k]):String(data[k]);
+        rows.push('"'+k+'","'+v.replace(/"/g,'""')+'"');
       });
-      rebuildConns();
-      addLog('info', 'Loaded ' + nodes.length + ' nodes from storage');
+    }else{
+      rows.push('Value');rows.push('"'+String(data).replace(/"/g,'""')+'"');
     }
-  } catch(e) {}
+  }catch(e){
+    // Plain text - split by lines
+    rows.push('Line,Content');
+    currentOutputContent.split('\n').forEach(function(line,i){
+      rows.push((i+1)+',"'+line.replace(/"/g,'""')+'"');
+    });
+  }
+  csvContent=rows.join('\n');
+  // Add BOM for Thai support
+  var bom=new Uint8Array([0xEF,0xBB,0xBF]);
+  var blob=new Blob([bom,csvContent],{type:'text/csv;charset=utf-8'});var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');a.href=url;a.download='output-'+Date.now()+'.csv';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+  showToast('✅ บันทึก .csv แล้ว');haptic(20);addLog('success','Downloaded output as CSV ('+rows.length+' rows)');
 }
 
-var autoSaveInterval = setInterval(saveToStorage, 500);
+// ===== EXECUTION HISTORY =====
+function renderHistory(){
+  var container=document.getElementById('historyList');
+  if(executionHistory.length===0){container.innerHTML='<div style="text-align:center;color:var(--muted);padding:60px 20px"><div style="font-size:48px;margin-bottom:12px">📜</div>No execution history yet</div>';return}
+  container.innerHTML=executionHistory.map(function(exec){
+    var statusColor=exec.status==='success'?'var(--success)':exec.status==='error'?'var(--error)':'var(--warning)';
+    var duration=exec.endTime?Math.round((new Date(exec.endTime)-new Date(exec.startTime))/1000):'-';
+    return'<div class="history-item" onclick="showHistoryDetail('+exec.id+')"><h4 style="color:'+statusColor+'">'+(exec.status==='success'?'✅':exec.status==='error'?'❌':'⏳')+' #'+exec.id+'</h4><p>Nodes: '+exec.nodes.length+' | Steps: '+exec.steps.length+' | Duration: '+duration+'s</p><div class="time">'+new Date(exec.startTime).toLocaleString()+'</div></div>';
+  }).join('');
+}
+function showHistoryDetail(execId){
+  var exec=executionHistory.find(function(e){return e.id===execId});if(!exec)return;haptic(10);
+  var html='<div style="font-size:13px;margin-bottom:10px"><strong>Status:</strong> '+exec.status+'</div>';
+  html+='<div style="font-size:13px;margin-bottom:10px"><strong>Duration:</strong> '+(exec.endTime?Math.round((new Date(exec.endTime)-new Date(exec.startTime))/1000)+'s':'Running')+'</div>';
+  html+='<div style="font-size:12px;color:var(--muted);margin-bottom:10px">Steps:</div>';
+  html+=exec.steps.map(function(step){var icon=step.status==='success'?'✅':step.status==='error'?'❌':'⏳';return'<div style="font-size:12px;padding:8px 0;border-bottom:1px solid var(--border)">'+icon+' '+step.title+' ('+step.type+')</div>'}).join('');
+  if(exec.error)html+='<div style="font-size:12px;color:var(--error);margin-top:10px"><strong>Error:</strong> '+exec.error+'</div>';
+  document.getElementById('historyModalBody').innerHTML=html;document.getElementById('historyModal').classList.add('open');
+}
+function closeHistoryModal(){document.getElementById('historyModal').classList.remove('open')}
 
-// Enter key
-document.getElementById('chatInput').addEventListener('keypress', function(e) {
-  if (e.key === 'Enter') send();
-});
+// ===== LOCAL STORAGE =====
+function saveToStorage(){try{localStorage.setItem('fb_nodes',JSON.stringify(nodes));localStorage.setItem('fb_conns',JSON.stringify(conns));localStorage.setItem('fb_nid',String(nid))}catch(e){}}
+function loadFromStorage(){
+  try{var savedNodes=localStorage.getItem('fb_nodes'),savedConns=localStorage.getItem('fb_conns'),savedNid=localStorage.getItem('fb_nid');
+  if(savedNodes){nodes=JSON.parse(savedNodes);conns=JSON.parse(savedConns||'[]');nid=Number(savedNid||'0');
+  nodes.forEach(function(n){if(!n.config)n.config=getDefaultConfig(n.type);drawNode(n)});rebuildConns();addLog('info','Loaded '+nodes.length+' nodes')}}catch(e){}
+}
+function saveExecutionHistory(){try{localStorage.setItem('fb_history',JSON.stringify(executionHistory))}catch(e){}}
+function loadExecutionHistory(){try{var saved=localStorage.getItem('fb_history');if(saved){executionHistory=JSON.parse(saved)}}catch(e){}}
+var autoSaveInterval=setInterval(saveToStorage,1000);
 
-// Init
-addLog('info', 'FlowBuilder v1.1 ready');
-loadFromStorage();
-setTimeout(doConnect, 500);
+// ===== KEYBOARD =====
+document.getElementById('chatInput').addEventListener('keypress',function(e){if(e.key==='Enter')send()});
+
+// ===== PREVENT ZOOM =====
+document.addEventListener('gesturestart',function(e){e.preventDefault()});
+
+// ===== INIT =====
+addLog('info','FlowBuilder v2.0 ready (100% mobile-first)');
+loadFromStorage();loadExecutionHistory();
+setTimeout(doConnect,500);
+
+// ===== SERVICE WORKER =====
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('/sw.js').then(function(reg){
+    addLog('info','Service Worker registered');
+  }).catch(function(err){
+    addLog('error','Service Worker error: '+err.message);
+  });
+}
+
+// ===== FULLSCREEN ON ANDROID =====
+if(document.documentElement.requestFullscreen){document.documentElement.requestFullscreen().catch(function(){})}
 </script>
 </body>
 </html>
