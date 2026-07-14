@@ -558,14 +558,65 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 
 <script>
 // ===== STATE =====
-var isConnected=false,serverUrl='http://192.168.0.101:8890',selectedModel='';
-var nodes=[],conns=[],nodeEls={},nid=0,zoom=1,logOpen=false,currentPage='templates';
+var isConnected=false,serverUrl='',selectedModel='';
+var nodes=[],conns={},nodeEls={},nid=0,zoom=1,logOpen=false,currentPage='templates';
 var connectingFrom=null,editingNodeId=null,isDark=true;
 var executionHistory=[],currentExecution=null;
 var executionPath=[],nodeExecutionCount={};
 var MAX_EXECUTION_LIMIT=50,MAX_NODE_EXECUTIONS=3;
 var currentOutputContent='',outputViewMode='raw';
 var retryConfig={maxRetries:3,retryDelay:1000};
+var lastConnectedServer=localStorage.getItem('fb_lastServer')||'';
+
+// ===== AUTO-CONNECT TO TAILSCALE =====
+var TAILSCALE_IPS=['100.64.0.0','100.64.0.1','100.64.0.2','100.64.0.3','100.64.0.4','100.64.0.5'];
+var COMMON_IPS=['192.168.0.101','192.168.1.101','10.0.0.100'];
+
+function tryAutoConnect(){
+  // Try last connected server first
+  if(lastConnectedServer){
+    addLog('info','Trying last server: '+lastConnectedServer);
+    testServer(lastConnectedServer).then(function(ok){
+      if(ok){connectToServer(lastConnectedServer)}
+      else{tryCommonIPs()}
+    });
+  }else{
+    tryCommonIPs();
+  }
+}
+
+function tryCommonIPs(){
+  var allIPs=TAILSCALE_IPS.concat(COMMON_IPS);
+  var idx=0;
+  function tryNext(){
+    if(idx>=allIPs.length){
+      addLog('warning','Auto-connect failed. Enter IP manually.');
+      return;
+    }
+    var ip=allIPS[idx];
+    var url='http://'+ip+':8890';
+    idx++;
+    testServer(url).then(function(ok){
+      if(ok){connectToServer(url)}
+      else{tryNext()}
+    });
+  }
+  tryNext();
+}
+
+function testServer(url){
+  return fetch(url+'/api/status',{method:'GET',mode:'cors',signal:AbortSignal.timeout(2000)})
+  .then(function(r){return r.json()})
+  .then(function(d){return d&&d.models})
+  .catch(function(){return false});
+}
+
+function connectToServer(url){
+  serverUrl=url;
+  document.getElementById('serverInput').value=url.replace('http://','');
+  doConnect();
+  localStorage.setItem('fb_lastServer',url);
+}
 
 // ===== HAPTIC FEEDBACK =====
 function haptic(ms){if(navigator.vibrate)navigator.vibrate(ms||10)}
@@ -764,6 +815,8 @@ function doConnect(){
     document.getElementById('sendBtn').disabled=false;
     selectedModel=d.models[0]?d.models[0].name:'';sel.value=selectedModel;
     addLog('success','Connected! '+d.models.length+' models');haptic(50);
+    // Save connected server for auto-reconnect
+    localStorage.setItem('fb_lastServer',serverUrl);
   })
   .catch(function(err){
     dot.className='status-dot offline';txt.textContent='Offline';
@@ -1711,7 +1764,8 @@ document.addEventListener('gesturestart',function(e){e.preventDefault()});
 // ===== INIT =====
 addLog('info','FlowBuilder v2.0 ready (100% mobile-first)');
 loadFromStorage();loadExecutionHistory();
-setTimeout(doConnect,500);
+// Auto-connect: try last server, then common IPs
+setTimeout(tryAutoConnect,500);
 
 // ===== SERVICE WORKER =====
 if('serviceWorker' in navigator){
