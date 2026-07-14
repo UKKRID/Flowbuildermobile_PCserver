@@ -256,7 +256,7 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 </head>
 <body>
 <!-- LOGIN OVERLAY -->
-<div class="login-overlay" id="loginOverlay">
+<div class="login-overlay hidden" id="loginOverlay">
   <div class="login-box">
     <h2>FlowBuilder</h2>
     <p>Secure Login</p>
@@ -658,6 +658,8 @@ var currentOutputContent='',outputViewMode='raw';
 var retryConfig={maxRetries:3,retryDelay:1000};
 var lastConnectedServer=localStorage.getItem('fb_lastServer')||'';
 
+function getServerUrl(){return serverUrl||location.origin}
+
 // ===== AUTO-CONNECT TO TAILSCALE =====
 var TAILSCALE_IPS=['100.109.228.37','100.64.0.0','100.64.0.1'];
 var COMMON_IPS=['192.168.0.101','192.168.1.101','10.0.0.100'];
@@ -947,8 +949,11 @@ function doConnect(){
     document.getElementById('sendBtn').disabled=false;
     selectedModel=d.models[0]?d.models[0].name:'';sel.value=selectedModel;
     addLog('success','Connected! '+d.models.length+' models');haptic(50);
-    // Save connected server for auto-reconnect
     localStorage.setItem('fb_lastServer',serverUrl);
+    // Show login overlay after connected
+    if(!authToken||!checkAuthSilent()){
+      document.getElementById('loginOverlay').classList.remove('hidden');
+    }
   })
   .catch(function(err){
     dot.className='status-dot offline';txt.textContent='Offline';
@@ -1954,7 +1959,7 @@ function doLogin(){
   var errEl=document.getElementById('loginError');
   errEl.style.display='none';
   if(!u||!p){errEl.style.display='block';return}
-  var serverUrl=getServerUrl()||location.origin;
+  if(!isConnected||!serverUrl){errEl.textContent='Connect to server first';errEl.style.display='block';return}
   fetch(serverUrl+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u,password:p})})
   .then(function(r){return r.json()})
   .then(function(d){
@@ -1965,23 +1970,34 @@ function doLogin(){
       document.getElementById('loginOverlay').classList.add('hidden');
       addLog('info','Authenticated as '+u+' ('+(d.user?d.user.role:'user')+')');
     }else{
+      errEl.textContent=d.error||'Invalid credentials';
       errEl.style.display='block';
     }
   })
-  .catch(function(){errEl.style.display='block'});
+  .catch(function(){errEl.textContent='Server error';errEl.style.display='block'});
 }
 function checkAuth(){
   if(authToken){
-    var payload=JSON.parse(atob(authToken.split('.')[1]));
-    if(payload.exp*1000>Date.now()){
-      currentUserRole=payload.role||'user';
-      document.getElementById('loginOverlay').classList.add('hidden');
-      return;
-    }
+    try{
+      var payload=JSON.parse(atob(authToken.split('.')[1]));
+      if(payload.exp*1000>Date.now()){
+        currentUserRole=payload.role||'user';
+        document.getElementById('loginOverlay').classList.add('hidden');
+        return true;
+      }
+    }catch(e){}
   }
   localStorage.removeItem('fb_auth_token');
   authToken='';
   currentUserRole='';
+  return false;
+}
+function checkAuthSilent(){
+  if(!authToken)return false;
+  try{
+    var payload=JSON.parse(atob(authToken.split('.')[1]));
+    return payload.exp*1000>Date.now();
+  }catch(e){return false}
 }
 function authHeaders(){return authToken?{'Authorization':'Bearer '+authToken}:{}};
 
@@ -2250,7 +2266,6 @@ document.getElementById('chatInput').addEventListener('keypress',function(e){if(
 document.addEventListener('gesturestart',function(e){e.preventDefault()});
 
 // ===== INIT =====
-checkAuth();
 addLog('info','FlowBuilder v2.0 ready (100% mobile-first + security)');
 loadFromStorage();loadExecutionHistory();
 // Auto-connect: try last server, then common IPs
