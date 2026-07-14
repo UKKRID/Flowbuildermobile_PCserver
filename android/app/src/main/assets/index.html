@@ -12,6 +12,19 @@
 <link rel="manifest" href="manifest.json">
 <title>FlowBuilder v2.0</title>
 <style>
+.login-overlay{position:fixed;inset:0;background:var(--bg);z-index:9999;display:flex;align-items:center;justify-content:center;transition:opacity .3s}
+.login-overlay.hidden{opacity:0;pointer-events:none}
+.login-box{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:32px 24px;width:90%;max-width:340px}
+.login-box h2{font-size:20px;margin-bottom:4px;text-align:center}
+.login-box p{font-size:12px;color:var(--muted);text-align:center;margin-bottom:20px}
+.login-box input{width:100%;background:var(--input-bg);border:1px solid var(--border);border-radius:12px;padding:14px;color:var(--text);font-size:14px;margin-bottom:12px;outline:none}
+.login-box input:focus{border-color:var(--accent)}
+.login-box button{width:100%;background:var(--accent);color:white;border:none;border-radius:12px;padding:14px;font-size:14px;font-weight:600;cursor:pointer}
+.login-box button:active{opacity:.8}
+.login-box .error{color:var(--error);font-size:12px;text-align:center;margin-top:8px;display:none}
+.login-box .hint{color:var(--muted);font-size:11px;text-align:center;margin-top:16px}
+</style>
+<style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{height:100%;overflow:hidden}
 body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:var(--text);height:100%;height:100dvh;display:flex;flex-direction:column;transition:background .3s,color .3s;overflow:hidden;position:fixed;width:100%}
@@ -242,6 +255,55 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 </style>
 </head>
 <body>
+<!-- LOGIN OVERLAY -->
+<div class="login-overlay" id="loginOverlay">
+  <div class="login-box">
+    <h2>FlowBuilder</h2>
+    <p>Secure Login</p>
+    <input type="text" id="loginUser" placeholder="Username" autocomplete="username">
+    <input type="password" id="loginPass" placeholder="Password" autocomplete="current-password">
+    <button onclick="doLogin()">Login</button>
+    <div class="error" id="loginError">Invalid credentials</div>
+    <div class="hint">Default: admin / admin123</div>
+  </div>
+</div>
+
+<!-- ADD USER MODAL -->
+<div class="login-overlay hidden" id="addUserModal">
+  <div class="login-box">
+    <h2>Add User</h2>
+    <input type="text" id="newUsername" placeholder="Username">
+    <input type="password" id="newPassword" placeholder="Password">
+    <input type="text" id="newDisplayName" placeholder="Display Name">
+    <input type="email" id="newEmail" placeholder="Email">
+    <select id="newRole" style="width:100%;background:var(--input-bg);border:1px solid var(--border);border-radius:12px;padding:14px;color:var(--text);font-size:14px;margin-bottom:12px">
+      <option value="user">User</option>
+      <option value="admin">Admin</option>
+      <option value="viewer">Viewer</option>
+    </select>
+    <button onclick="addUser()">Create User</button>
+    <button onclick="closeAddUserModal()" style="background:var(--subtle);margin-top:8px">Cancel</button>
+  </div>
+</div>
+
+<!-- FLOW MANAGER MODAL -->
+<div class="login-overlay hidden" id="flowManagerModal">
+  <div class="login-box" style="max-height:80vh;overflow-y:auto">
+    <h2>💾 Saved Flows</h2>
+    <div id="serverFlowList" style="margin:12px 0"></div>
+    <button onclick="closeFlowManager()" style="background:var(--subtle);width:100%">Close</button>
+  </div>
+</div>
+
+<!-- SHARE MODAL -->
+<div class="login-overlay hidden" id="shareModal">
+  <div class="login-box" style="max-height:80vh;overflow-y:auto">
+    <h2>🌐 Shared Flows</h2>
+    <div id="sharedFlowList" style="margin:12px 0"></div>
+    <button onclick="closeShareModal()" style="background:var(--subtle);width:100%">Close</button>
+  </div>
+</div>
+
 <div class="progress" id="progress"></div>
 
 <!-- Header -->
@@ -443,6 +505,21 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 
 <!-- Secondary Actions -->
 <div style="display:flex;gap:6px;flex:0 0 auto">
+<button class="toolbar-btn" style="min-width:44px;border-radius:12px" onclick="showFlowManager()" title="Server Flows">
+💾
+</button>
+<button class="toolbar-btn" style="min-width:44px;border-radius:12px" onclick="saveFlowToServer()" title="Save to Server">
+☁️
+</button>
+<button class="toolbar-btn" style="min-width:44px;border-radius:12px" onclick="shareFlow()" title="Share Flow">
+🔗
+</button>
+<button class="toolbar-btn" style="min-width:44px;border-radius:12px" onclick="showSharedFlows()" title="Browse Shared">
+🌐
+</button>
+<button class="toolbar-btn" style="min-width:44px;border-radius:12px" onclick="importFlowLocal()" title="Import JSON">
+📥
+</button>
 <button class="toolbar-btn" style="min-width:44px;border-radius:12px" onclick="validateFlow()" title="Validate">
 ✓
 </button>
@@ -484,6 +561,18 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 </div>
 </div>
 
+<!-- Users Page (Admin only) -->
+<div class="page" id="usersPage">
+<div class="tpl-section">
+<h2>👥 User Management</h2>
+<div style="margin-bottom:12px">
+  <button onclick="showAddUserModal()" style="background:var(--accent);color:white;border:none;border-radius:12px;padding:12px 20px;font-size:14px;font-weight:600;cursor:pointer">+ Add User</button>
+  <button onclick="loadUsers()" style="background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:12px 20px;font-size:14px;cursor:pointer;margin-left:8px">🔄 Refresh</button>
+</div>
+<div id="userList"></div>
+</div>
+</div>
+
 <!-- Bottom Navigation -->
 <div class="bottom-nav">
 <div class="nav-item active" onclick="showPage('templates')"><span class="icon">📋</span><span class="label">Templates</span></div>
@@ -491,6 +580,7 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 <div class="nav-item" onclick="showPage('canvas')"><span class="icon">🎨</span><span class="label">Canvas</span></div>
 <div class="nav-item" onclick="showPage('chat')"><span class="icon">💬</span><span class="label">Chat</span></div>
 <div class="nav-item" onclick="showPage('history')"><span class="icon">📜</span><span class="label">History</span></div>
+<div class="nav-item" onclick="showUsersPage()"><span class="icon">👥</span><span class="label">Users</span></div>
 <div class="nav-item" onclick="toggleLog()"><span class="icon">📋</span><span class="label">Log</span></div>
 </div>
 
@@ -527,7 +617,7 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 <button class="modal-btn secondary" onclick="downloadOutputJSON()" style="flex:1">📄 .json</button>
 <button class="modal-btn secondary" onclick="downloadOutputCSV()" style="flex:1">📊 .csv</button>
 <button class="modal-btn secondary" onclick="downloadOutputHTML()" style="flex:1">🌐 .html</button>
-<button class="modal-btn primary" onclick="copyOutput()" style="flex:1">📋 Copy</button>
+<button class="modal-btn primary" onclick="copyOutput()" style="flex:2;font-size:14px;font-weight:700;padding:12px">📋 Copy ผลลัพธ์</button>
 <button class="modal-btn secondary" onclick="closeOutput()" style="flex:1">ปิด</button>
 </div>
 </div>
@@ -558,14 +648,95 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 
 <script>
 // ===== STATE =====
-var isConnected=false,serverUrl='http://192.168.0.101:8890',selectedModel='';
-var nodes=[],conns=[],nodeEls={},nid=0,zoom=1,logOpen=false,currentPage='templates';
+var isConnected=false,serverUrl='',selectedModel='';
+var nodes=[],conns={},nodeEls={},nid=0,zoom=1,logOpen=false,currentPage='templates';
 var connectingFrom=null,editingNodeId=null,isDark=true;
 var executionHistory=[],currentExecution=null;
 var executionPath=[],nodeExecutionCount={};
 var MAX_EXECUTION_LIMIT=50,MAX_NODE_EXECUTIONS=3;
 var currentOutputContent='',outputViewMode='raw';
 var retryConfig={maxRetries:3,retryDelay:1000};
+var lastConnectedServer=localStorage.getItem('fb_lastServer')||'';
+
+// ===== AUTO-CONNECT TO TAILSCALE =====
+var TAILSCALE_IPS=['100.109.228.37','100.64.0.0','100.64.0.1'];
+var COMMON_IPS=['192.168.0.101','192.168.1.101','10.0.0.100'];
+
+function tryAutoConnect(){
+  // Try last connected server first (fastest)
+  if(lastConnectedServer){
+    addLog('info','Trying last server: '+lastConnectedServer);
+    testServer(lastConnectedServer).then(function(ok){
+      if(ok){
+        addLog('success','Found server: '+lastConnectedServer);
+        connectToServer(lastConnectedServer);
+      }else{
+        addLog('info','Last server failed, trying Tailscale...');
+        tryTailscaleIPs();
+      }
+    });
+  }else{
+    tryTailscaleIPs();
+  }
+}
+
+function tryTailscaleIPs(){
+  var idx=0;
+  function tryNext(){
+    if(idx>=TAILSCALE_IPS.length){
+      addLog('info','Trying common IPs...');
+      tryCommonIPs();
+      return;
+    }
+    var ip=TAILSCALE_IPS[idx++];
+    var url='http://'+ip+':8890';
+    testServer(url).then(function(ok){
+      if(ok){
+        addLog('success','Found server: '+url);
+        connectToServer(url);
+      }else{
+        tryNext();
+      }
+    });
+  }
+  tryNext();
+}
+
+function tryCommonIPs(){
+  var idx=0;
+  function tryNext(){
+    if(idx>=COMMON_IPS.length){
+      addLog('warning','Auto-connect failed. Enter IP manually.');
+      document.getElementById('statusDot').className='status-dot offline';
+      document.getElementById('statusText').textContent='Offline - enter IP';
+      return;
+    }
+    var ip=COMMON_IPS[idx++];
+    var url='http://'+ip+':8890';
+    testServer(url).then(function(ok){
+      if(ok){
+        addLog('success','Found server: '+url);
+        connectToServer(url);
+      }else{
+        tryNext();
+      }
+    });
+  }
+  tryNext();
+}
+
+function testServer(url){
+  return fetch(url+'/api/status',{method:'GET',mode:'cors',headers:authHeaders(),signal:AbortSignal.timeout(2000)})
+  .then(function(r){return r.json()})
+  .then(function(d){return d&&d.models})
+  .catch(function(){return false});
+}
+
+function connectToServer(url){
+  serverUrl=url;
+  document.getElementById('serverInput').value=url.replace('http://','');
+  doConnect();
+}
 
 // ===== HAPTIC FEEDBACK =====
 function haptic(ms){if(navigator.vibrate)navigator.vibrate(ms||10)}
@@ -686,6 +857,13 @@ var NODE_META={
     service:'Local (no API)',
     configHint:'Select action: log, throw, or fallback'
   },
+  verify:{
+    icon:'✅',color:'#00b894',label:'Output Verifier',
+    desc:'Verify output matches input',
+    details:'Check if AI output matches the requested language/format',
+    service:'Local (no API)',
+    configHint:'Checks: HTML contains <html or <div, Python contains def, JavaScript contains function'
+  },
   retry:{
     icon:'🔄',color:'#fdcb6e',label:'Retry Logic',
     desc:'Retry failed operations',
@@ -726,12 +904,17 @@ function showPage(name){
   var pg=document.getElementById(name+'Page');
   if(pg)pg.classList.add('active');
   var navItems=document.querySelectorAll('.nav-item');
-  var pages=['templates','nodes','canvas','chat','history','log'];
+  var pages=['templates','nodes','canvas','chat','history','users','log'];
   var idx=pages.indexOf(name);
   if(idx>=0&&idx<navItems.length)navItems[idx].classList.add('active');
   currentPage=name;
   if(name==='history')renderHistory();
+  if(name==='users')loadUsers();
   haptic(5);
+}
+function showUsersPage(){
+  if(!isAdmin()){showToast('Admin access required');return}
+  showPage('users');
 }
 function toggleTheme(){
   isDark=!isDark;document.body.classList.toggle('light',!isDark);
@@ -750,7 +933,7 @@ function doConnect(){
   dot.className='status-dot connecting';txt.textContent='Connecting...';
   btn.disabled=true;document.getElementById('progress').classList.add('active');
   addLog('info','Connecting to '+serverUrl);
-  fetch(serverUrl+'/api/status',{method:'GET',mode:'cors'})
+  fetch(serverUrl+'/api/status',{method:'GET',mode:'cors',headers:authHeaders()})
   .then(function(r){return r.json()})
   .then(function(d){
     isConnected=true;dot.className='status-dot online';
@@ -764,6 +947,8 @@ function doConnect(){
     document.getElementById('sendBtn').disabled=false;
     selectedModel=d.models[0]?d.models[0].name:'';sel.value=selectedModel;
     addLog('success','Connected! '+d.models.length+' models');haptic(50);
+    // Save connected server for auto-reconnect
+    localStorage.setItem('fb_lastServer',serverUrl);
   })
   .catch(function(err){
     dot.className='status-dot offline';txt.textContent='Offline';
@@ -860,7 +1045,7 @@ function addNodeAt(type,x,y,title){
 function getDefaultConfig(type){
   switch(type){
     case'start':return{command:'',retryOnFail:false,maxRetries:3};
-    case'agent':return{mode:'auto',provider:'mimo',apiKey:'',url:'',model:'',systemPrompt:'',headers:'{}',body:'{}',responsePath:'',retryOnFail:true,maxRetries:3};
+    case'agent':return{mode:'auto',provider:'mimo',apiKey:'sk-st5kqeqchazoxxh4561ako088k9damc9fgy36r1t9tjznbg6',url:'https://api.xiaomimimo.com/v1/chat/completions',model:'mimo-v2.5',systemPrompt:'You are a smart AI assistant. Follow the user instructions EXACTLY. If they ask for HTML/CSS, output HTML/CSS. If they ask for Python, output Python. If they ask for JavaScript, output JavaScript. Output the correct code language as requested. Always output code in proper code blocks. Respond in Thai or English only. NEVER respond in Chinese.',headers:'{}',body:'{"model":"mimo-v2.5","messages":[{"role":"user","content":"{{input}}"}]}',responsePath:'',retryOnFail:true,maxRetries:3};
     case'localai':return{host:'localhost',port:11434,model:'gemma4:e4b',systemPrompt:'',bodyTemplate:'{}',retryOnFail:true,maxRetries:3};
     case'prompt':return{template:'{{input}}',separator:'\n---\n'};
     case'search':return{source:'duckduckgo',apiKey:'',apiUrl:''};
@@ -874,6 +1059,7 @@ function getDefaultConfig(type){
     case'metrics':return{model:'',prompt:''};
     case'output':return{};case'end':return{};
     case'error':return{action:'log',fallbackValue:''};
+    case'verify':return{checkType:'auto',expectedFormat:''};
     case'retry':return{maxRetries:3,retryDelay:1000,backoff:'exponential'};
     case'webhook':return{method:'POST',path:'/webhook',headers:'{}'};
     default:return{};
@@ -1052,8 +1238,9 @@ function rebuildConns(){
     var el1=nodeEls[fn.id],el2=nodeEls[tn.id];
     var fw=el1?el1.offsetWidth:120,fh=el1?el1.offsetHeight:60;
     var tw=el2?el2.offsetWidth:120;
-    var fx=fn.x+fw/2,fy=fn.y+fh;
-    var tx=tn.x+tw/2,ty=tn.y;
+    // Output port is 12px below bottom, Input port is 12px above top
+    var fx=fn.x+fw/2,fy=fn.y+fh+12;  // Start from output port (12px below bottom)
+    var tx=tn.x+tw/2,ty=tn.y-12;      // End at input port (12px above top)
     var path=document.createElementNS('http://www.w3.org/2000/svg','path');
     path.setAttribute('d','M'+fx+','+fy+' C'+fx+','+(fy+50)+' '+tx+','+(ty-50)+' '+tx+','+ty);
     path.setAttribute('stroke','#6c5ce7');path.setAttribute('stroke-width','2');
@@ -1252,14 +1439,14 @@ var TEMPLATES={
   'local-ai':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('localai',200,280,'Local AI');var n3=addNodeAt('output',200,480,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id)},
   'local-ai-media':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('localai',200,260,'Local AI');var n3=addNodeAt('decision',200,440,'Has Media?');var n4=addNodeAt('imagegen',80,620,'Generate Image');var n5=addNodeAt('tts',320,620,'Text to Speech');var n6=addNodeAt('output',200,800,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id);connectNodes(n3.id,n5.id);connectNodes(n4.id,n6.id);connectNodes(n5.id,n6.id)},
   'local-ai-multi':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('localai',80,280,'Model A');var n3=addNodeAt('localai',320,280,'Model B');var n4=addNodeAt('output',200,480,'Compare Output');connectNodes(n1.id,n2.id);connectNodes(n1.id,n3.id);connectNodes(n2.id,n4.id);connectNodes(n3.id,n4.id)},
-  'team-code':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Coder');n2.config.mode='code';var n3=addNodeAt('decision',200,440,'Review OK?');n3.config.field='response';n3.config.operator='contains';n3.config.value='PASS';var n4=addNodeAt('output',80,620,'Output');var n5=addNodeAt('agent',320,620,'Fixer');n5.config.mode='code';connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id);connectNodes(n3.id,n5.id);connectNodes(n5.id,n2.id)},
-  'web-summary':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('search',200,260,'Search');var n3=addNodeAt('agent',200,440,'Summarize');var n4=addNodeAt('output',200,620,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id)},
-  'code-review':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Reviewer');n2.config.mode='code';var n3=addNodeAt('output',200,440,'Review Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id)},
-  'content-gen':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Writer');var n3=addNodeAt('process',200,440,'Check');n3.config.operation='trim';var n4=addNodeAt('output',200,620,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id)},
-  'research':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('search',200,260,'Search');var n3=addNodeAt('agent',200,440,'Analyze');var n4=addNodeAt('agent',200,620,'Summarize');var n5=addNodeAt('output',200,800,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id);connectNodes(n4.id,n5.id)},
-  'translate':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Translate');var n3=addNodeAt('process',200,440,'Check');n3.config.operation='trim';var n4=addNodeAt('output',200,620,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id)},
-  'api-workflow':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('database',200,260,'API Call');n2.config.method='GET';var n3=addNodeAt('agent',200,440,'Analyze');var n4=addNodeAt('output',200,620,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id)},
-  'big-project':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Analyze');var n3=addNodeAt('agent',200,440,'Design');var n4=addNodeAt('agent',200,620,'Code');n4.config.mode='code';var n5=addNodeAt('agent',200,800,'Test');n5.config.mode='code';var n6=addNodeAt('output',200,980,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id);connectNodes(n4.id,n5.id);connectNodes(n5.id,n6.id)},
+  'team-code':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Coder');n2.config.mode='code';n2.config.provider='mimo';n2.config.url='https://api.xiaomimimo.com/v1/chat/completions';n2.config.model='mimo-v2.5';n2.config.apiKey='sk-st5kqeqchazoxxh4561ako088k9damc9fgy36r1t9tjznbg6';n2.config.systemPrompt='You are a smart developer. Follow the user instructions EXACTLY. If they ask for HTML/CSS, output HTML/CSS. If they ask for Python, output Python. Output the correct code language as requested. Respond in Thai or English only.';n2.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"You are a smart developer. Follow the user instructions EXACTLY. Output the correct code language as requested."},{"role":"user","content":"{{input}}"}]}';var n3=addNodeAt('decision',200,440,'Review OK?');n3.config.field='response';n3.config.operator='contains';n3.config.value='```';var n4=addNodeAt('output',80,620,'Output');var n5=addNodeAt('agent',320,620,'Fixer');n5.config.mode='code';n5.config.provider='mimo';n5.config.url='https://api.xiaomimimo.com/v1/chat/completions';n5.config.model='mimo-v2.5';n5.config.apiKey='sk-st5kqeqchazoxxh4561ako088k9damc9fgy36r1t9tjznbg6';n5.config.systemPrompt='You are a smart code fixer. Fix the code based on user requirements. Output the correct code language. Respond in Thai or English only.';n5.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"You are a smart code fixer. Fix the code based on user requirements."},{"role":"user","content":"Fix this code: {{input}}"}]}';connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id);connectNodes(n3.id,n5.id);connectNodes(n5.id,n2.id)},
+  'web-summary':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('search',200,260,'Search');var n3=addNodeAt('agent',200,440,'Summarize');n3.config.provider='mimo';n3.config.url='https://api.xiaomimimo.com/v1/chat/completions';n3.config.model='mimo-v2.5';n3.config.apiKey='sk-st5kqeqchazoxxh4561ako088k9damc9fgy36r1t9tjznbg6';n3.config.systemPrompt='You are a content summarizer. Summarize the content in bullet points. Respond in Thai or English only. NEVER respond in Chinese.';n3.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"You are a content summarizer. Summarize the content in bullet points. Respond in Thai or English only."},{"role":"user","content":"Summarize this content: {{input}}"}]}';var n4=addNodeAt('output',200,620,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id)},
+  'code-review':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Reviewer');n2.config.mode='code';n2.config.provider='mimo';n2.config.url='https://api.xiaomimimo.com/v1/chat/completions';n2.config.model='mimo-v2.5';n2.config.apiKey='sk-st5kqeqchazoxxh4561ako088k9damc9fgy36r1t9tjznbg6';n2.config.systemPrompt='You are a code reviewer. Analyze the code, find bugs, and suggest fixes. Respond in Thai or English only. NEVER respond in Chinese.';n2.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"You are a code reviewer. Analyze the code, find bugs, and suggest fixes. Respond in Thai or English only."},{"role":"user","content":"Review this code: {{input}}"}]}';var n3=addNodeAt('output',200,440,'Review Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id)},
+  'content-gen':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Writer');n2.config.provider='mimo';n2.config.url='https://api.xiaomimimo.com/v1/chat/completions';n2.config.model='mimo-v2.5';n2.config.apiKey='sk-st5kqeqchazoxxh4561ako088k9damc9fgy36r1t9tjznbg6';n2.config.systemPrompt='You are a content writer. Write engaging content about the topic. Respond in Thai or English only. NEVER respond in Chinese.';n2.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"You are a content writer. Write engaging content about the topic. Respond in Thai or English only."},{"role":"user","content":"Write content about: {{input}}"}]}';var n3=addNodeAt('process',200,440,'Check');n3.config.operation='trim';var n4=addNodeAt('output',200,620,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id)},
+  'research':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('search',200,260,'Search');var n3=addNodeAt('agent',200,440,'Analyze');n3.config.provider='mimo';n3.config.url='https://api.xiaomimimo.com/v1/chat/completions';n3.config.model='mimo-v2.5';n3.config.apiKey='sk-st5kqeqchazoxxh4561ako088k9damc9fgy36r1t9tjznbg6';n3.config.systemPrompt='You are a research analyst. Analyze the data and provide insights. Respond in Thai or English only. NEVER respond in Chinese.';n3.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"You are a research analyst. Analyze the data and provide insights. Respond in Thai or English only."},{"role":"user","content":"Analyze this data: {{input}}"}]}';var n4=addNodeAt('agent',200,620,'Summarize');n4.config.provider='mimo';n4.config.url='https://api.xiaomimimo.com/v1/chat/completions';n4.config.model='mimo-v2.5';n4.config.apiKey='sk-st5kqeqchazoxxh4561ako088k9damc9fgy36r1t9tjznbg6';n4.config.systemPrompt='You are a research summarizer. Summarize the analysis in bullet points. Respond in Thai or English only. NEVER respond in Chinese.';n4.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"You are a research summarizer. Summarize the analysis in bullet points. Respond in Thai or English only."},{"role":"user","content":"Summarize: {{input}}"}]}';var n5=addNodeAt('output',200,800,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id);connectNodes(n4.id,n5.id)},
+  'translate':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Translate');n2.config.provider='mimo';n2.config.url='https://api.xiaomimimo.com/v1/chat/completions';n2.config.model='mimo-v2.5';n2.config.apiKey='sk-st5kqeqchazoxxh4561ako088k9damc9fgy36r1t9tjznbg6';n2.config.systemPrompt='You are a translator. Translate the text to English. Respond in Thai or English only. NEVER respond in Chinese.';n2.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"You are a translator. Translate the text to English. Respond in Thai or English only."},{"role":"user","content":"Translate to English: {{input}}"}]}';var n3=addNodeAt('process',200,440,'Check');n3.config.operation='trim';var n4=addNodeAt('output',200,620,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id)},
+  'api-workflow':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('database',200,260,'API Call');n2.config.method='GET';var n3=addNodeAt('agent',200,440,'Analyze');n3.config.provider='mimo';n3.config.url='https://api.xiaomimimo.com/v1/chat/completions';n3.config.model='mimo-v2.5';n3.config.apiKey='sk-st5kqeqchazoxxh4561ako088k9damc9fgy36r1t9tjznbg6';n3.config.systemPrompt='You are a data analyst. Analyze the API response and provide insights. Respond in Thai or English only. NEVER respond in Chinese.';n3.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"You are a data analyst. Analyze the API response and provide insights. Respond in Thai or English only."},{"role":"user","content":"Analyze this API response: {{input}}"}]}';var n4=addNodeAt('output',200,620,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id)},
+  'big-project':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Analyze');n2.config.provider='mimo';n2.config.url='https://api.xiaomimimo.com/v1/chat/completions';n2.config.model='mimo-v2.5';n2.config.apiKey='sk-st5kqeqchazoxxh4561ako088k9damc9fgy36r1t9tjznbg6';n2.config.systemPrompt='You are a project analyst. Analyze the project requirements. Respond in Thai or English only.';n2.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"You are a project analyst. Analyze the project requirements."},{"role":"user","content":"Analyze: {{input}}"}]}';var n3=addNodeAt('agent',200,440,'Design');n3.config.provider='mimo';n3.config.url='https://api.xiaomimimo.com/v1/chat/completions';n3.config.model='mimo-v2.5';n3.config.apiKey='sk-st5kqeqchazoxxh4561ako088k9damc9fgy36r1t9tjznbg6';n3.config.systemPrompt='You are a system designer. Design the system architecture. Respond in Thai or English only.';n3.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"You are a system designer. Design the system architecture."},{"role":"user","content":"Design: {{input}}"}]}';var n4=addNodeAt('agent',200,620,'Code');n4.config.mode='code';n4.config.provider='mimo';n4.config.url='https://api.xiaomimimo.com/v1/chat/completions';n4.config.model='mimo-v2.5';n4.config.apiKey='sk-st5kqeqchazoxxh4561ako088k9damc9fgy36r1t9tjznbg6';n4.config.systemPrompt='You are a smart developer. Follow the user instructions EXACTLY. Output the correct code language as requested. Respond in Thai or English only.';n4.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"You are a smart developer. Follow the user instructions EXACTLY."},{"role":"user","content":"{{input}}"}]}';var n5=addNodeAt('agent',200,800,'Test');n5.config.mode='code';n5.config.provider='mimo';n5.config.url='https://api.xiaomimimo.com/v1/chat/completions';n5.config.model='mimo-v2.5';n5.config.apiKey='sk-st5kqeqchazoxxh4561ako088k9damc9fgy36r1t9tjznbg6';n5.config.systemPrompt='You are a QA tester. Test the code and report results. Respond in Thai or English only.';n5.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"You are a QA tester. Test the code and report results."},{"role":"user","content":"Test: {{input}}"}]}';var n6=addNodeAt('output',200,980,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id);connectNodes(n4.id,n5.id);connectNodes(n5.id,n6.id)},
   'multimedia-gen':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Plan');var n3=addNodeAt('imagegen',40,460,'Image');var n4=addNodeAt('videogen',200,460,'Video');var n5=addNodeAt('tts',360,460,'Speech');var n6=addNodeAt('output',200,660,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n2.id,n4.id);connectNodes(n2.id,n5.id);connectNodes(n3.id,n6.id);connectNodes(n4.id,n6.id);connectNodes(n5.id,n6.id)},
   'content-pipeline':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Write');var n3=addNodeAt('imagegen',200,440,'Image');var n4=addNodeAt('tts',200,620,'Speech');var n5=addNodeAt('output',200,800,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id);connectNodes(n4.id,n5.id)},
   'slack-notify':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'AI Process');var n3=addNodeAt('process',200,440,'Format');n3.config.operation='trim';var n4=addNodeAt('database',200,620,'Send Slack');n4.config.url='https://slack.com/api/chat.postMessage';n4.config.method='POST';var n5=addNodeAt('output',200,800,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id);connectNodes(n4.id,n5.id)},
@@ -1269,6 +1456,7 @@ var TEMPLATES={
 
 // ===== FLOW EXECUTION =====
 var isRunning=false,currentAbortController=null,execStepCount=0,execTotalSteps=0;
+var collectedOutputs=[];
 function showExecStatus(title,detail,step,total){
   var el=document.getElementById('execStatus');el.style.display='block';
   document.getElementById('execTitle').textContent=title;
@@ -1296,6 +1484,7 @@ function runFlow(){
   if(startNodes.length===0){showToast('No Start node');addLog('error','No Start node');return}
   isRunning=true;execStepCount=0;execTotalSteps=nodes.length;
   executionPath=[];nodeExecutionCount={};currentAbortController=new AbortController();
+  collectedOutputs=[]; // Reset collected outputs
   currentExecution={id:Date.now(),startTime:new Date().toISOString(),endTime:null,status:'running',nodes:nodes.map(function(n){return{id:n.id,type:n.type,title:n.title,status:'pending'}}),steps:[],error:null};
   document.getElementById('runBtn').style.display='none';document.getElementById('stopBtn').style.display='';
   document.getElementById('progress').classList.add('active');
@@ -1309,7 +1498,10 @@ function runFlow(){
     document.getElementById('progress').classList.remove('active');
     currentExecution.endTime=new Date().toISOString();currentExecution.status='success';
     executionHistory.unshift(currentExecution);if(executionHistory.length>50)executionHistory.pop();saveExecutionHistory();
-    addLog('success','✅ Flow execution complete');showToast('✅ Flow complete!');haptic([50,50,50]);
+    addLog('success','✅ Flow execution complete');
+    // Show final output summary
+    showFlowSummary(context);
+    showToast('✅ Flow complete!');haptic([50,50,50]);
   }).catch(function(err){
     if(err.name==='AbortError')return;
     isRunning=false;currentAbortController=null;clearRunningStates();hideExecStatus();
@@ -1323,6 +1515,41 @@ function runFlow(){
 function setRunning(nid2,running){var el=nodeEls[nid2];if(el)el.classList.toggle('running',running)}
 function clearRunningStates(){nodes.forEach(function(n){setRunning(n.id,false)})}
 function getOutgoing(nid2){return conns.filter(function(c){return c.from===nid2}).map(function(c){return c.to})}
+
+function showFlowSummary(context){
+  var summary='═══════════════════════════════════════\n';
+  summary+='  📋 FLOW EXECUTION SUMMARY\n';
+  summary+='═══════════════════════════════════════\n\n';
+  summary+='⏱️ Started: '+currentExecution.startTime+'\n';
+  summary+='⏱️ Ended: '+currentExecution.endTime+'\n';
+  summary+='📊 Status: '+currentExecution.status.toUpperCase()+'\n';
+  summary+='🔢 Steps: '+currentExecution.steps.length+'\n\n';
+  summary+='━━━ INPUT ━━━\n';
+  summary+=(context.input||'(empty)')+'\n\n';
+  summary+='━━━ EXECUTION STEPS ━━━\n';
+  currentExecution.steps.forEach(function(step,i){
+    var icon=step.status==='success'?'✅':step.status==='error'?'❌':'⏳';
+    summary+=(i+1)+'. '+icon+' '+step.title+' ('+step.type+')\n';
+  });
+  summary+='\n';
+  if(collectedOutputs.length>0){
+    summary+='━━━ OUTPUT RESULTS ━━━\n';
+    collectedOutputs.forEach(function(out,i){
+      summary+='\n📤 Output '+(i+1)+': '+out.title+'\n';
+      summary+='───────────────────────\n';
+      summary+=out.content+'\n';
+      summary+='───────────────────────\n';
+    });
+  }
+  if(context.response){
+    summary+='\n━━━ FINAL RESPONSE ━━━\n';
+    summary+=context.response+'\n';
+  }
+  summary+='\n═══════════════════════════════════════\n';
+  summary+='Generated by FlowBuilder Mobile\n';
+  showOutput(summary);
+}
+
 function fetchWithRetry(url,options,retries){
   retries=retries||retryConfig.maxRetries;
   return new Promise(function(resolve,reject){
@@ -1355,7 +1582,7 @@ function executeNode(nid2,ctx,retryCount){
       updateExecStatus('✅ '+n.title+' done','Result: '+(ctx.response||'').substring(0,100));
       var outIds=getOutgoing(nid2);
       if(n.type==='decision'){var trueIds=outIds.slice(0,1),falseIds=outIds.slice(1),nextIds=result.branch?trueIds:falseIds;addLog('info','Decision → '+(result.branch?'TRUE':'FALSE'));executeChain(nextIds,ctx,0).then(resolve).catch(reject)}
-      else if(n.type==='output'){showOutput(ctx.response||ctx.input||'No output');executeChain(outIds,ctx,0).then(resolve).catch(reject)}
+      else if(n.type==='output'){collectedOutputs.push({title:n.title,content:ctx.response||ctx.input||'No output',timestamp:new Date().toLocaleString('th-TH')});showOutput(ctx.response||ctx.input||'No output');executeChain(outIds,ctx,0).then(resolve).catch(reject)}
       else if(n.type==='end'){updateExecStatus('🏁 Flow ended');resolve()}
       else if(n.type==='error'){addLog('error','Error handled: '+ctx.error);ctx.error=null;executeChain(outIds,ctx,0).then(resolve).catch(reject)}
       else{executeChain(outIds,ctx,0).then(resolve).catch(reject)}
@@ -1382,12 +1609,33 @@ function processNode(n,ctx){
         fetchWithRetry(serverUrl+'/api/ollama/api/chat',{method:'POST',mode:'cors',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:currentAbortController?currentAbortController.signal:undefined},c.maxRetries||3)
         .then(function(r){return r.json()}).then(function(d){ctx.response=(d.message&&d.message.content)||JSON.stringify(d);ctx.input=ctx.response;addLog('success','LocalAI response');resolve({value:ctx.response})}).catch(function(err){reject(err)});break;
       case'agent':
-        var agentUrl=c.url||serverUrl+'/api/ollama/api/chat',agentBody={};
-        try{agentBody=JSON.parse(c.body||'{}')}catch(e){}
+        var agentUrl='';
+        // Determine URL based on provider
+        if(c.url){agentUrl=c.url}
+        else if(c.provider==='mimo'){agentUrl='https://api.xiaomimimo.com/v1/chat/completions'}
+        else if(c.provider==='openrouter'){agentUrl='https://openrouter.ai/api/v1/chat/completions'}
+        else if(c.provider==='gemini'){agentUrl='https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent'}
+        else if(c.provider==='claude'){agentUrl='https://api.anthropic.com/v1/messages'}
+        else if(c.provider==='openai'){agentUrl='https://api.openai.com/v1/chat/completions'}
+        else{agentUrl=serverUrl+'/api/ollama/api/chat'} // Fallback to local
+        
+        // Build body with {{input}} replacement
+        var bodyStr=c.body||'{"model":"mimo-v2.5","messages":[{"role":"user","content":"{{input}}"}]}';
+        // Replace {{input}} with actual input
+        bodyStr=bodyStr.replace(/\{\{input\}\}/g,ctx.input||'').replace(/\{\{command\}\}/g,ctx.input||'');
+        
+        var agentBody={};
+        try{agentBody=JSON.parse(bodyStr)}catch(e){}
         if(!agentBody.model)agentBody.model=c.model||selectedModel;
         if(!agentBody.messages)agentBody.messages=[{role:'user',content:ctx.input||''}];
         if(c.systemPrompt)agentBody.messages.unshift({role:'system',content:c.systemPrompt});
-        agentBody.stream=false;var agentHeaders={'Content-Type':'application/json'};
+        agentBody.stream=false;
+        // Build headers - use apiKey field if provided
+        var agentHeaders={'Content-Type':'application/json'};
+        if(c.apiKey){
+          agentHeaders['Authorization']='Bearer '+c.apiKey;
+        }
+        // Merge additional headers from headers field
         try{var h=JSON.parse(c.headers||'{}');Object.assign(agentHeaders,h)}catch(e){}
         addLog('info','Agent: '+c.provider+' → '+agentUrl);updateExecStatus('🤖 Sending to '+(c.provider||'AI')+'...');
         fetchWithRetry(agentUrl,{method:'POST',mode:'cors',headers:agentHeaders,body:JSON.stringify(agentBody),signal:currentAbortController?currentAbortController.signal:undefined},c.maxRetries||3)
@@ -1421,6 +1669,30 @@ function processNode(n,ctx){
       case'output':showOutput(ctx.response||ctx.input||'No output');resolve({value:ctx.response});break;
       case'end':resolve({value:ctx.response});break;
       case'error':addLog('error','Error handled: '+(ctx.error||'Unknown'));if(c.action==='fallback'){ctx.response=c.fallbackValue||'';ctx.input=ctx.response}resolve({value:ctx.response});break;
+      case'verify':
+        var input=ctx.input||'';
+        var output=ctx.response||ctx.input||'';
+        var checks=[];
+        // Check if output matches expected format
+        var hasHTML=output.indexOf('<html')>=0||output.indexOf('<div')>=0||output.indexOf('<style')>=0||output.indexOf('<!DOCTYPE')>=0;
+        var hasPython=output.indexOf('def ')>=0||output.indexOf('import ')>=0;
+        var hasJS=output.indexOf('function ')>=0||output.indexOf('const ')>=0||output.indexOf('let ')>=0;
+        var hasCodeBlock=output.indexOf('```')>=0;
+        // Check if input requested specific format
+        var requestedHTML=input.indexOf('html')>=0||input.indexOf('css')>=0||input.indexOf('เว็บ')>=0;
+        var requestedPython=input.indexOf('python')>=0||input.indexOf('Python')>=0;
+        var requestedJS=input.indexOf('javascript')>=0||input.indexOf('JavaScript')>=0||input.indexOf('js')>=0;
+        // Verify
+        if(requestedHTML&&hasHTML){checks.push('✅ HTML/CSS ถูกต้อง');ctx.response='✅ PASS: Output is HTML/CSS as requested'}
+        else if(requestedHTML&&!hasHTML){checks.push('❌ ต้องการ HTML แต่ได้ '+(hasPython?'Python':hasJS?'JavaScript':'Other'));ctx.response='❌ FAIL: Expected HTML/CSS but got '+(hasPython?'Python':hasJS?'JavaScript':'other')}
+        else if(requestedPython&&hasPython){checks.push('✅ Python ถูกต้อง');ctx.response='✅ PASS: Output is Python as requested'}
+        else if(requestedPython&&!hasPython){checks.push('❌ ต้องการ Python แต่ได้ '+(hasHTML?'HTML':hasJS?'JavaScript':'Other'));ctx.response='❌ FAIL: Expected Python but got '+(hasHTML?'HTML':hasJS?'JavaScript':'other')}
+        else if(requestedJS&&hasJS){checks.push('✅ JavaScript ถูกต้อง');ctx.response='✅ PASS: Output is JavaScript as requested'}
+        else if(requestedJS&&!hasJS){checks.push('❌ ต้องการ JavaScript แต่ได้ '+(hasHTML?'HTML':hasPython?'Python':'Other'));ctx.response='❌ FAIL: Expected JavaScript but got '+(hasHTML?'HTML':hasPython?'Python':'other')}
+        else if(hasCodeBlock){checks.push('✅ มี code block');ctx.response='✅ PASS: Output contains code block'}
+        else{checks.push('⚠️ ไม่แน่ใจ');ctx.response='⚠️ Cannot verify format'}
+        addLog('info','Verify: '+checks.join(', '));
+        resolve({value:ctx.response});break;
       case'retry':setTimeout(function(){resolve({value:ctx.response})},c.retryDelay||1000);break;
       case'webhook':ctx.response='[Webhook: '+c.path+']';resolve({value:ctx.response});break;
       default:resolve({value:''});
@@ -1443,12 +1715,31 @@ function sendToAI(text){
   document.getElementById('chatArea').appendChild(thinking);
   var ca=document.getElementById('chatArea');ca.scrollTop=ca.scrollHeight;
   document.getElementById('progress').classList.add('active');
-  fetch(serverUrl+'/api/ollama/api/chat',{method:'POST',mode:'cors',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:selectedModel,messages:[{role:'user',content:text}],stream:false})})
+  
+  // Use MiMo API via server proxy (API key kept server-side)
+  var chatUrl=serverUrl+'/api/chat';
+  var chatBody={
+    model:'mimo-v2.5',
+    messages:[
+      {role:'system',content:'You are a smart AI assistant. Follow user instructions EXACTLY. Respond in Thai or English only. NEVER respond in Chinese.'},
+      {role:'user',content:text}
+    ]
+  };
+  var chatHeaders={
+    'Content-Type':'application/json',
+    'Authorization':'Bearer '+authToken
+  };
+  
+  fetch(chatUrl,{method:'POST',mode:'cors',headers:chatHeaders,body:JSON.stringify(chatBody)})
   .then(function(r){return r.json()}).then(function(d){
     var te=document.getElementById('thinking');if(te)te.remove();
     document.getElementById('progress').classList.remove('active');input.disabled=false;document.getElementById('sendBtn').disabled=false;
-    if(d.message&&d.message.content){addMessage('assistant',d.message.content);addLog('success','Response received');haptic(20)}
-    else{addMessage('error','No response')}
+    var resp='';
+    if(d.choices&&d.choices[0]&&d.choices[0].message){resp=d.choices[0].message.content}
+    else if(d.message&&d.message.content){resp=d.message.content}
+    else{resp=JSON.stringify(d)}
+    if(resp){addMessage('assistant',resp);addLog('success','MiMo response');haptic(20)}
+    else{addMessage('error','No response from AI')}
   }).catch(function(err){
     var te=document.getElementById('thinking');if(te)te.remove();
     document.getElementById('progress').classList.remove('active');input.disabled=false;document.getElementById('sendBtn').disabled=false;
@@ -1493,10 +1784,16 @@ function setOutputViewMode(mode){
   var modalBody=document.getElementById('modalBody'),pre=document.getElementById('outputContent');
   modalBody.querySelectorAll('.html-preview,.markdown-preview,.json-preview').forEach(function(el){el.remove()});
   if(mode==='preview'){
-    if(currentOutputContent&&(currentOutputContent.indexOf('<html')>=0||currentOutputContent.indexOf('<div')>=0||currentOutputContent.indexOf('<body')>=0||currentOutputContent.indexOf('<!DOCTYPE')>=0)){
-      var iframe=document.createElement('iframe');iframe.className='html-preview';iframe.sandbox='allow-scripts';
+    // Extract HTML from code block if present
+    var htmlContent=currentOutputContent;
+    var codeBlockMatch=currentOutputContent.match(/```html\s*([\s\S]*?)```/);
+    if(codeBlockMatch){htmlContent=codeBlockMatch[1].trim()}
+    // Check if content is HTML
+    if(htmlContent&&(htmlContent.indexOf('<html')>=0||htmlContent.indexOf('<div')>=0||htmlContent.indexOf('<body')>=0||htmlContent.indexOf('<!DOCTYPE')>=0||htmlContent.indexOf('<style')>=0)){
+      var iframe=document.createElement('iframe');iframe.className='html-preview';iframe.sandbox='allow-scripts allow-same-origin';
       iframe.style.cssText='width:100%;height:400px;border:1px solid var(--border);border-radius:8px;background:white';
-      modalBody.appendChild(iframe);iframe.srcdoc=currentOutputContent;pre.style.display='none';
+      modalBody.appendChild(iframe);iframe.srcdoc=htmlContent;pre.style.display='none';
+      addLog('info','Preview: HTML rendered');
     }else{pre.style.display='block';showToast('Not HTML content');outputViewMode='raw'}
   }else if(mode==='markdown'){
     var mdDiv=document.createElement('div');mdDiv.className='markdown-preview';
@@ -1532,8 +1829,31 @@ function renderMarkdown(text){
 }
 function closeOutput(){document.getElementById('outputModal').classList.remove('open');outputViewMode='raw'}
 function copyOutput(){
-  if(navigator.clipboard){navigator.clipboard.writeText(currentOutputContent).then(function(){showToast('✅ Copied');haptic(20)})}
-  else{var ta=document.createElement('textarea');ta.value=currentOutputContent;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();showToast('✅ Copied');haptic(20)}
+  if(navigator.clipboard){
+    navigator.clipboard.writeText(currentOutputContent).then(function(){
+      showToast('✅ คัดลอกผลลัพธ์แล้ว!');haptic(20);
+      addLog('success','Copied output to clipboard');
+    }).catch(function(){
+      fallbackCopy();
+    });
+  }else{
+    fallbackCopy();
+  }
+}
+function fallbackCopy(){
+  var ta=document.createElement('textarea');
+  ta.value=currentOutputContent;
+  ta.style.cssText='position:fixed;left:-9999px';
+  document.body.appendChild(ta);
+  ta.select();
+  try{
+    document.execCommand('copy');
+    showToast('✅ คัดลอกผลลัพธ์แล้ว!');haptic(20);
+    addLog('success','Copied output to clipboard');
+  }catch(e){
+    showToast('❌ คัดลอกไม่ได้');addLog('error','Copy failed');
+  }
+  document.body.removeChild(ta);
 }
 function downloadOutput(){
   var blob=new Blob([currentOutputContent],{type:'text/plain;charset=utf-8'});var url=URL.createObjectURL(blob);
@@ -1548,9 +1868,22 @@ function downloadOutputJSON(){
   showToast('✅ บันทึก .json แล้ว');haptic(20);addLog('success','Downloaded output as .json');
 }
 function downloadOutputHTML(){
-  var html='<!DOCTYPE html><html><head><meta charset="UTF-8"><title>FlowBuilder Output</title><style>body{font-family:sans-serif;max-width:800px;margin:40px auto;padding:20px;background:#f5f5f5}pre{background:#1e2030;color:#e4e6f0;padding:16px;border-radius:8px;overflow-x:auto;font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word}h1{font-size:20px;color:#333}.meta{color:#888;font-size:12px;margin-bottom:20px}</style></head><body><h1>📤 FlowBuilder Output</h1><div class="meta">Generated: '+outputTimestamp+' | Characters: '+currentOutputContent.length+'</div><pre>'+currentOutputContent.replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</pre></body></html>';
-  var blob=new Blob([html],{type:'text/html;charset=utf-8'});var url=URL.createObjectURL(blob);
-  var a=document.createElement('a');a.href=url;a.download='output-'+Date.now()+'.html';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+  // Extract HTML from code block if present
+  var htmlContent=currentOutputContent;
+  var codeBlockMatch=currentOutputContent.match(/```html\s*([\s\S]*?)```/);
+  if(codeBlockMatch){htmlContent=codeBlockMatch[1].trim()}
+  
+  // Check if content is already HTML
+  if(htmlContent.indexOf('<html')>=0||htmlContent.indexOf('<!DOCTYPE')>=0||htmlContent.indexOf('<div')>=0){
+    // Content is already HTML, download as-is
+    var blob=new Blob([htmlContent],{type:'text/html;charset=utf-8'});var url=URL.createObjectURL(blob);
+    var a=document.createElement('a');a.href=url;a.download='output-'+Date.now()+'.html';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+  }else{
+    // Wrap in HTML template
+    var html='<!DOCTYPE html><html><head><meta charset="UTF-8"><title>FlowBuilder Output</title><style>body{font-family:sans-serif;max-width:800px;margin:40px auto;padding:20px;background:#f5f5f5}pre{background:#1e2030;color:#e4e6f0;padding:16px;border-radius:8px;overflow-x:auto;font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word}h1{font-size:20px;color:#333}.meta{color:#888;font-size:12px;margin-bottom:20px}</style></head><body><h1>📤 FlowBuilder Output</h1><div class="meta">Generated: '+outputTimestamp+' | Characters: '+currentOutputContent.length+'</div><pre>'+currentOutputContent.replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</pre></body></html>';
+    var blob=new Blob([html],{type:'text/html;charset=utf-8'});var url=URL.createObjectURL(blob);
+    var a=document.createElement('a');a.href=url;a.download='output-'+Date.now()+'.html';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+  }
   showToast('✅ บันทึก .html แล้ว');haptic(20);addLog('success','Downloaded output as .html');
 }
 function downloadOutputCSV(){
@@ -1613,6 +1946,137 @@ function showHistoryDetail(execId){
 }
 function closeHistoryModal(){document.getElementById('historyModal').classList.remove('open')}
 
+// ===== AUTH =====
+var authToken=localStorage.getItem('fb_auth_token')||'';
+function doLogin(){
+  var u=document.getElementById('loginUser').value;
+  var p=document.getElementById('loginPass').value;
+  var errEl=document.getElementById('loginError');
+  errEl.style.display='none';
+  if(!u||!p){errEl.style.display='block';return}
+  var serverUrl=getServerUrl()||location.origin;
+  fetch(serverUrl+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u,password:p})})
+  .then(function(r){return r.json()})
+  .then(function(d){
+    if(d.token){
+      authToken=d.token;
+      localStorage.setItem('fb_auth_token',d.token);
+      if(d.user&&d.user.role)currentUserRole=d.user.role;
+      document.getElementById('loginOverlay').classList.add('hidden');
+      addLog('info','Authenticated as '+u+' ('+(d.user?d.user.role:'user')+')');
+    }else{
+      errEl.style.display='block';
+    }
+  })
+  .catch(function(){errEl.style.display='block'});
+}
+function checkAuth(){
+  if(authToken){
+    var payload=JSON.parse(atob(authToken.split('.')[1]));
+    if(payload.exp*1000>Date.now()){
+      currentUserRole=payload.role||'user';
+      document.getElementById('loginOverlay').classList.add('hidden');
+      return;
+    }
+  }
+  localStorage.removeItem('fb_auth_token');
+  authToken='';
+  currentUserRole='';
+}
+function authHeaders(){return authToken?{'Authorization':'Bearer '+authToken}:{}};
+
+// ===== USER MANAGEMENT =====
+var currentUserRole='';
+function getCurrentUser(){
+  if(!authToken)return null;
+  try{return JSON.parse(atob(authToken.split('.')[1]))}catch(e){return null}
+}
+function isAdmin(){return currentUserRole==='admin'}
+function loadUsers(){
+  var serverUrl=getServerUrl()||location.origin;
+  fetch(serverUrl+'/api/users',{method:'GET',headers:authHeaders()})
+  .then(function(r){return r.json()})
+  .then(function(d){
+    if(d.users){
+      var container=document.getElementById('userList');
+      if(!container)return;
+      container.innerHTML=d.users.map(function(u){
+        var roleColor=u.role==='admin'?'var(--error)':u.role==='user'?'var(--accent)':'var(--muted)';
+        var statusColor=u.active?'var(--success)':'var(--error)';
+        return'<div class="user-item" style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center">'+
+          '<div><div style="font-weight:600">'+escHtml(u.displayName||u.username)+'</div>'+
+          '<div style="font-size:11px;color:var(--muted)">@'+escHtml(u.username)+' | '+escHtml(u.email||'')+'</div></div>'+
+          '<div style="display:flex;gap:8px;align-items:center">'+
+          '<span style="font-size:10px;padding:3px 8px;border-radius:8px;background:'+roleColor+';color:white">'+u.role+'</span>'+
+          '<span style="font-size:10px;padding:3px 8px;border-radius:8px;background:'+statusColor+';color:white">'+(u.active?'Active':'Disabled')+'</span>'+
+          '<button onclick="editUser('+u.id+')" style="background:var(--accent);color:white;border:none;border-radius:8px;padding:6px 10px;font-size:11px;cursor:pointer">Edit</button>'+
+          '<button onclick="deleteUser('+u.id+',\''+escHtml(u.username)+'\')" style="background:var(--error);color:white;border:none;border-radius:8px;padding:6px 10px;font-size:11px;cursor:pointer">Del</button>'+
+          '</div></div>';
+      }).join('');
+      if(d.users.length===0)container.innerHTML='<div style="text-align:center;color:var(--muted);padding:20px">No users</div>';
+    }
+  })
+  .catch(function(e){showToast('Error loading users: '+e.message)});
+}
+function showAddUserModal(){
+  document.getElementById('addUserModal').classList.add('open');
+}
+function closeAddUserModal(){
+  document.getElementById('addUserModal').classList.remove('open');
+}
+function addUser(){
+  var username=document.getElementById('newUsername').value.trim();
+  var password=document.getElementById('newPassword').value.trim();
+  var role=document.getElementById('newRole').value;
+  var displayName=document.getElementById('newDisplayName').value.trim();
+  var email=document.getElementById('newEmail').value.trim();
+  if(!username||!password){showToast('Username and password required');return}
+  var serverUrl=getServerUrl()||location.origin;
+  fetch(serverUrl+'/api/users',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),
+    body:JSON.stringify({username:username,password:password,role:role,displayName:displayName||username,email:email})
+  })
+  .then(function(r){return r.json()})
+  .then(function(d){
+    if(d.id){
+      showToast('User created: '+d.username);
+      closeAddUserModal();
+      loadUsers();
+      document.getElementById('newUsername').value='';
+      document.getElementById('newPassword').value='';
+      document.getElementById('newDisplayName').value='';
+      document.getElementById('newEmail').value='';
+    }else{
+      showToast('Error: '+(d.error||'Unknown'));
+    }
+  })
+  .catch(function(e){showToast('Error: '+e.message)});
+}
+function editUser(userId){
+  var newRole=prompt('Enter new role (admin/user/viewer):');
+  if(!newRole||!['admin','user','viewer'].includes(newRole))return;
+  var serverUrl=getServerUrl()||location.origin;
+  fetch(serverUrl+'/api/users/'+userId,{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),
+    body:JSON.stringify({role:newRole})
+  })
+  .then(function(r){return r.json()})
+  .then(function(d){
+    if(d.id){showToast('User updated');loadUsers()}
+    else{showToast('Error: '+(d.error||'Unknown'))}
+  })
+  .catch(function(e){showToast('Error: '+e.message)});
+}
+function deleteUser(userId,username){
+  if(!confirm('Delete user "'+username+'"?'))return;
+  var serverUrl=getServerUrl()||location.origin;
+  fetch(serverUrl+'/api/users/'+userId,{method:'DELETE',headers:authHeaders()})
+  .then(function(r){return r.json()})
+  .then(function(d){
+    if(d.message){showToast('User deleted');loadUsers()}
+    else{showToast('Error: '+(d.error||'Unknown'))}
+  })
+  .catch(function(e){showToast('Error: '+e.message)});
+}
+
 // ===== LOCAL STORAGE =====
 function saveToStorage(){try{localStorage.setItem('fb_nodes',JSON.stringify(nodes));localStorage.setItem('fb_conns',JSON.stringify(conns));localStorage.setItem('fb_nid',String(nid))}catch(e){}}
 function loadFromStorage(){
@@ -1624,6 +2088,161 @@ function saveExecutionHistory(){try{localStorage.setItem('fb_history',JSON.strin
 function loadExecutionHistory(){try{var saved=localStorage.getItem('fb_history');if(saved){executionHistory=JSON.parse(saved)}}catch(e){}}
 var autoSaveInterval=setInterval(saveToStorage,1000);
 
+// ===== FLOW IMPORT/EXPORT (Server) =====
+function saveFlowToServer(){
+  var serverUrl=getServerUrl()||location.origin;
+  var flowName=prompt('Flow name:','My Flow');
+  if(!flowName)return;
+  fetch(serverUrl+'/api/flows',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),
+    body:JSON.stringify({name:flowName,nodes:nodes,connections:conns,settings:{}})
+  })
+  .then(function(r){return r.json()})
+  .then(function(d){
+    if(d.id){showToast('Saved: '+flowName);addLog('success','Flow saved to server: '+flowName)}
+    else{showToast('Error: '+(d.error||'Unknown'))}
+  })
+  .catch(function(e){showToast('Error: '+e.message)});
+}
+function loadFlowsFromServer(){
+  var serverUrl=getServerUrl()||location.origin;
+  fetch(serverUrl+'/api/flows',{method:'GET',headers:authHeaders()})
+  .then(function(r){return r.json()})
+  .then(function(d){
+    if(d.flows){
+      var container=document.getElementById('serverFlowList');
+      if(!container)return;
+      if(d.flows.length===0){container.innerHTML='<div style="text-align:center;color:var(--muted);padding:20px">No saved flows</div>';return}
+      container.innerHTML=d.flows.map(function(f){
+        return'<div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center">'+
+          '<div><div style="font-weight:600">'+escHtml(f.name)+'</div>'+
+          '<div style="font-size:11px;color:var(--muted)">Nodes: '+(f.nodeCount||0)+' | Updated: '+(f.updatedAt?f.updatedAt.split('T')[0]:'-')+'</div></div>'+
+          '<div style="display:flex;gap:6px">'+
+          '<button onclick="loadFlowFromServer(\''+f.id+'\')" style="background:var(--accent);color:white;border:none;border-radius:8px;padding:6px 10px;font-size:11px;cursor:pointer">Load</button>'+
+          '<button onclick="exportFlowFromServer(\''+f.id+'\')" style="background:var(--success);color:white;border:none;border-radius:8px;padding:6px 10px;font-size:11px;cursor:pointer">Export</button>'+
+          '<button onclick="deleteFlowFromServer(\''+f.id+'\')" style="background:var(--error);color:white;border:none;border-radius:8px;padding:6px 10px;font-size:11px;cursor:pointer">Del</button>'+
+          '</div></div>';
+      }).join('');
+    }
+  })
+  .catch(function(e){showToast('Error: '+e.message)});
+}
+function loadFlowFromServer(flowId){
+  var serverUrl=getServerUrl()||location.origin;
+  fetch(serverUrl+'/api/flows/'+flowId,{method:'GET',headers:authHeaders()})
+  .then(function(r){return r.json()})
+  .then(function(d){
+    if(d.nodes){
+      clearCanvas();nodes=[];conns=[];nid=0;
+      nodes=d.nodes;conns=d.connections||[];
+      nid=Math.max.apply(null,nodes.map(function(n){return n.id}))+1;
+      nodes.forEach(function(n){drawNode(n)});rebuildConns();saveToStorage();
+      showToast('Loaded: '+(d.name||flowId));addLog('success','Flow loaded from server');
+    }else{showToast('Error: '+(d.error||'Not found'))}
+  })
+  .catch(function(e){showToast('Error: '+e.message)});
+}
+function exportFlowFromServer(flowId){
+  var serverUrl=getServerUrl()||location.origin;
+  window.open(serverUrl+'/api/flows/'+flowId+'?export=1&_token='+authToken);
+  showToast('Exporting flow...');addLog('info','Flow export started');
+}
+function deleteFlowFromServer(flowId){
+  if(!confirm('Delete this flow?'))return;
+  var serverUrl=getServerUrl()||location.origin;
+  fetch(serverUrl+'/api/flows/'+flowId,{method:'DELETE',headers:authHeaders()})
+  .then(function(r){return r.json()})
+  .then(function(d){
+    if(d.message){showToast('Deleted');loadFlowsFromServer()}
+    else{showToast('Error: '+(d.error||'Unknown'))}
+  })
+  .catch(function(e){showToast('Error: '+e.message)});
+}
+function exportFlowLocal(){
+  var data={format:'flowbuilder-mobile',version:'2.0',exportedAt:new Date().toISOString(),flow:{name:'Exported Flow',nodes:nodes,connections:conns,settings:{}}};
+  var blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  var url=URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;a.download='flow-'+Date.now()+'.flow.json';
+  document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+  showToast('Exported locally');addLog('info','Flow exported as JSON');haptic(20);
+}
+function importFlowLocal(){
+  var input=document.createElement('input');input.type='file';input.accept='.json,.flow.json';
+  input.onchange=function(e){
+    var file=e.target.files[0];if(!file)return;
+    var reader=new FileReader();
+    reader.onload=function(ev){
+      try{
+        var data=JSON.parse(ev.target.result);
+        var flowData=data.flow||data;
+        if(!flowData.nodes){showToast('Invalid flow file');return}
+        clearCanvas();nodes=[];conns=[];nid=0;
+        nodes=flowData.nodes;conns=flowData.connections||[];
+        nid=nodes.length>0?Math.max.apply(null,nodes.map(function(n){return n.id}))+1:0;
+        nodes.forEach(function(n){drawNode(n)});rebuildConns();saveToStorage();
+        showToast('Imported: '+(flowData.name||'Flow'));addLog('success','Flow imported from file');
+      }catch(e){showToast('Invalid JSON file')}
+    };
+    reader.readAsText(file);
+  };
+  input.click();
+}
+function showFlowManager(){
+  document.getElementById('flowManagerModal').classList.add('open');
+  loadFlowsFromServer();
+}
+function closeFlowManager(){document.getElementById('flowManagerModal').classList.remove('open')}
+
+// ===== FLOW SHARING =====
+function shareFlow(){
+  var serverUrl=getServerUrl()||location.origin;
+  var flowId=prompt('Enter flow ID to share (from saved flows):');
+  if(!flowId)return;
+  fetch(serverUrl+'/api/flows/'+flowId+'/share',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders())})
+  .then(function(r){return r.json()})
+  .then(function(d){
+    if(d.shareUrl){
+      var shareText='🔗 Shared Flow: '+d.shareUrl;
+      if(navigator.share){
+        navigator.share({title:'Shared Flow',url:d.shareUrl}).catch(function(){});
+      }else{
+        prompt('Copy this share link:',d.shareUrl);
+      }
+      showToast('Flow shared!');addLog('success','Flow shared: '+d.shareId);
+    }else{
+      showToast('Error: '+(d.error||'Unknown'));
+    }
+  })
+  .catch(function(e){showToast('Error: '+e.message)});
+}
+function showSharedFlows(){
+  var serverUrl=getServerUrl()||location.origin;
+  fetch(serverUrl+'/api/shared',{method:'GET'})
+  .then(function(r){return r.json()})
+  .then(function(d){
+    if(d.flows){
+      var container=document.getElementById('sharedFlowList');
+      if(!container)return;
+      if(d.flows.length===0){container.innerHTML='<div style="text-align:center;color:var(--muted);padding:20px">No shared flows yet</div>';return}
+      container.innerHTML=d.flows.map(function(f){
+        return'<div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center">'+
+          '<div><div style="font-weight:600">'+escHtml(f.name)+'</div>'+
+          '<div style="font-size:11px;color:var(--muted)">By: '+escHtml(f.ownerUsername||'?')+' | Nodes: '+(f.nodeCount||0)+' | Views: '+(f.views||0)+'</div></div>'+
+          '<div style="display:flex;gap:6px">'+
+          '<button onclick="viewSharedFlow(\''+f.id+'\')" style="background:var(--accent);color:white;border:none;border-radius:8px;padding:6px 10px;font-size:11px;cursor:pointer">View</button>'+
+          '</div></div>';
+      }).join('');
+    }
+  })
+  .catch(function(e){showToast('Error: '+e.message)});
+}
+function viewSharedFlow(shareId){
+  window.open(location.origin+'/share.html?id='+shareId,'_blank');
+}
+function showShareModal(){
+  document.getElementById('shareModal').classList.add('open');
+  showSharedFlows();
+}
+function closeShareModal(){document.getElementById('shareModal').classList.remove('open')}
+
 // ===== KEYBOARD =====
 document.getElementById('chatInput').addEventListener('keypress',function(e){if(e.key==='Enter')send()});
 
@@ -1631,9 +2250,11 @@ document.getElementById('chatInput').addEventListener('keypress',function(e){if(
 document.addEventListener('gesturestart',function(e){e.preventDefault()});
 
 // ===== INIT =====
-addLog('info','FlowBuilder v2.0 ready (100% mobile-first)');
+checkAuth();
+addLog('info','FlowBuilder v2.0 ready (100% mobile-first + security)');
 loadFromStorage();loadExecutionHistory();
-setTimeout(doConnect,500);
+// Auto-connect: try last server, then common IPs
+setTimeout(tryAutoConnect,500);
 
 // ===== SERVICE WORKER =====
 if('serviceWorker' in navigator){
