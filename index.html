@@ -569,36 +569,67 @@ var retryConfig={maxRetries:3,retryDelay:1000};
 var lastConnectedServer=localStorage.getItem('fb_lastServer')||'';
 
 // ===== AUTO-CONNECT TO TAILSCALE =====
-var TAILSCALE_IPS=['100.64.0.0','100.64.0.1','100.64.0.2','100.64.0.3','100.64.0.4','100.64.0.5'];
+var TAILSCALE_IPS=['100.109.228.37','100.64.0.0','100.64.0.1'];
 var COMMON_IPS=['192.168.0.101','192.168.1.101','10.0.0.100'];
 
 function tryAutoConnect(){
-  // Try last connected server first
+  // Try last connected server first (fastest)
   if(lastConnectedServer){
     addLog('info','Trying last server: '+lastConnectedServer);
     testServer(lastConnectedServer).then(function(ok){
-      if(ok){connectToServer(lastConnectedServer)}
-      else{tryCommonIPs()}
+      if(ok){
+        addLog('success','Found server: '+lastConnectedServer);
+        connectToServer(lastConnectedServer);
+      }else{
+        addLog('info','Last server failed, trying Tailscale...');
+        tryTailscaleIPs();
+      }
     });
   }else{
-    tryCommonIPs();
+    tryTailscaleIPs();
   }
 }
 
-function tryCommonIPs(){
-  var allIPs=TAILSCALE_IPS.concat(COMMON_IPS);
+function tryTailscaleIPs(){
   var idx=0;
   function tryNext(){
-    if(idx>=allIPs.length){
-      addLog('warning','Auto-connect failed. Enter IP manually.');
+    if(idx>=TAILSCALE_IPS.length){
+      addLog('info','Trying common IPs...');
+      tryCommonIPs();
       return;
     }
-    var ip=allIPS[idx];
+    var ip=TAILSCALE_IPS[idx++];
     var url='http://'+ip+':8890';
-    idx++;
     testServer(url).then(function(ok){
-      if(ok){connectToServer(url)}
-      else{tryNext()}
+      if(ok){
+        addLog('success','Found server: '+url);
+        connectToServer(url);
+      }else{
+        tryNext();
+      }
+    });
+  }
+  tryNext();
+}
+
+function tryCommonIPs(){
+  var idx=0;
+  function tryNext(){
+    if(idx>=COMMON_IPS.length){
+      addLog('warning','Auto-connect failed. Enter IP manually.');
+      document.getElementById('statusDot').className='status-dot offline';
+      document.getElementById('statusText').textContent='Offline - enter IP';
+      return;
+    }
+    var ip=COMMON_IPS[idx++];
+    var url='http://'+ip+':8890';
+    testServer(url).then(function(ok){
+      if(ok){
+        addLog('success','Found server: '+url);
+        connectToServer(url);
+      }else{
+        tryNext();
+      }
     });
   }
   tryNext();
@@ -615,7 +646,6 @@ function connectToServer(url){
   serverUrl=url;
   document.getElementById('serverInput').value=url.replace('http://','');
   doConnect();
-  localStorage.setItem('fb_lastServer',url);
 }
 
 // ===== HAPTIC FEEDBACK =====
