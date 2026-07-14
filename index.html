@@ -1620,12 +1620,32 @@ function sendToAI(text){
   document.getElementById('chatArea').appendChild(thinking);
   var ca=document.getElementById('chatArea');ca.scrollTop=ca.scrollHeight;
   document.getElementById('progress').classList.add('active');
-  fetch(serverUrl+'/api/ollama/api/chat',{method:'POST',mode:'cors',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:selectedModel,messages:[{role:'user',content:text}],stream:false})})
+  
+  // Use MiMo API directly for chat
+  var chatUrl='https://api.xiaomimimo.com/v1/chat/completions';
+  var chatBody={
+    model:'mimo-v2.5',
+    messages:[
+      {role:'system',content:'You are a smart AI assistant. Follow user instructions EXACTLY. Respond in Thai or English only. NEVER respond in Chinese.'},
+      {role:'user',content:text}
+    ],
+    stream:false
+  };
+  var chatHeaders={
+    'Content-Type':'application/json',
+    'Authorization':'Bearer sk-st5kqeqchazoxxh4561ako088k9damc9fgy36r1t9tjznbg6'
+  };
+  
+  fetch(chatUrl,{method:'POST',mode:'cors',headers:chatHeaders,body:JSON.stringify(chatBody)})
   .then(function(r){return r.json()}).then(function(d){
     var te=document.getElementById('thinking');if(te)te.remove();
     document.getElementById('progress').classList.remove('active');input.disabled=false;document.getElementById('sendBtn').disabled=false;
-    if(d.message&&d.message.content){addMessage('assistant',d.message.content);addLog('success','Response received');haptic(20)}
-    else{addMessage('error','No response')}
+    var resp='';
+    if(d.choices&&d.choices[0]&&d.choices[0].message){resp=d.choices[0].message.content}
+    else if(d.message&&d.message.content){resp=d.message.content}
+    else{resp=JSON.stringify(d)}
+    if(resp){addMessage('assistant',resp);addLog('success','MiMo response');haptic(20)}
+    else{addMessage('error','No response from AI')}
   }).catch(function(err){
     var te=document.getElementById('thinking');if(te)te.remove();
     document.getElementById('progress').classList.remove('active');input.disabled=false;document.getElementById('sendBtn').disabled=false;
