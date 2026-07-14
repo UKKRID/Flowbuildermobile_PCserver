@@ -1669,10 +1669,16 @@ function setOutputViewMode(mode){
   var modalBody=document.getElementById('modalBody'),pre=document.getElementById('outputContent');
   modalBody.querySelectorAll('.html-preview,.markdown-preview,.json-preview').forEach(function(el){el.remove()});
   if(mode==='preview'){
-    if(currentOutputContent&&(currentOutputContent.indexOf('<html')>=0||currentOutputContent.indexOf('<div')>=0||currentOutputContent.indexOf('<body')>=0||currentOutputContent.indexOf('<!DOCTYPE')>=0)){
-      var iframe=document.createElement('iframe');iframe.className='html-preview';iframe.sandbox='allow-scripts';
+    // Extract HTML from code block if present
+    var htmlContent=currentOutputContent;
+    var codeBlockMatch=currentOutputContent.match(/```html\s*([\s\S]*?)```/);
+    if(codeBlockMatch){htmlContent=codeBlockMatch[1].trim()}
+    // Check if content is HTML
+    if(htmlContent&&(htmlContent.indexOf('<html')>=0||htmlContent.indexOf('<div')>=0||htmlContent.indexOf('<body')>=0||htmlContent.indexOf('<!DOCTYPE')>=0||htmlContent.indexOf('<style')>=0)){
+      var iframe=document.createElement('iframe');iframe.className='html-preview';iframe.sandbox='allow-scripts allow-same-origin';
       iframe.style.cssText='width:100%;height:400px;border:1px solid var(--border);border-radius:8px;background:white';
-      modalBody.appendChild(iframe);iframe.srcdoc=currentOutputContent;pre.style.display='none';
+      modalBody.appendChild(iframe);iframe.srcdoc=htmlContent;pre.style.display='none';
+      addLog('info','Preview: HTML rendered');
     }else{pre.style.display='block';showToast('Not HTML content');outputViewMode='raw'}
   }else if(mode==='markdown'){
     var mdDiv=document.createElement('div');mdDiv.className='markdown-preview';
@@ -1747,9 +1753,22 @@ function downloadOutputJSON(){
   showToast('✅ บันทึก .json แล้ว');haptic(20);addLog('success','Downloaded output as .json');
 }
 function downloadOutputHTML(){
-  var html='<!DOCTYPE html><html><head><meta charset="UTF-8"><title>FlowBuilder Output</title><style>body{font-family:sans-serif;max-width:800px;margin:40px auto;padding:20px;background:#f5f5f5}pre{background:#1e2030;color:#e4e6f0;padding:16px;border-radius:8px;overflow-x:auto;font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word}h1{font-size:20px;color:#333}.meta{color:#888;font-size:12px;margin-bottom:20px}</style></head><body><h1>📤 FlowBuilder Output</h1><div class="meta">Generated: '+outputTimestamp+' | Characters: '+currentOutputContent.length+'</div><pre>'+currentOutputContent.replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</pre></body></html>';
-  var blob=new Blob([html],{type:'text/html;charset=utf-8'});var url=URL.createObjectURL(blob);
-  var a=document.createElement('a');a.href=url;a.download='output-'+Date.now()+'.html';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+  // Extract HTML from code block if present
+  var htmlContent=currentOutputContent;
+  var codeBlockMatch=currentOutputContent.match(/```html\s*([\s\S]*?)```/);
+  if(codeBlockMatch){htmlContent=codeBlockMatch[1].trim()}
+  
+  // Check if content is already HTML
+  if(htmlContent.indexOf('<html')>=0||htmlContent.indexOf('<!DOCTYPE')>=0||htmlContent.indexOf('<div')>=0){
+    // Content is already HTML, download as-is
+    var blob=new Blob([htmlContent],{type:'text/html;charset=utf-8'});var url=URL.createObjectURL(blob);
+    var a=document.createElement('a');a.href=url;a.download='output-'+Date.now()+'.html';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+  }else{
+    // Wrap in HTML template
+    var html='<!DOCTYPE html><html><head><meta charset="UTF-8"><title>FlowBuilder Output</title><style>body{font-family:sans-serif;max-width:800px;margin:40px auto;padding:20px;background:#f5f5f5}pre{background:#1e2030;color:#e4e6f0;padding:16px;border-radius:8px;overflow-x:auto;font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word}h1{font-size:20px;color:#333}.meta{color:#888;font-size:12px;margin-bottom:20px}</style></head><body><h1>📤 FlowBuilder Output</h1><div class="meta">Generated: '+outputTimestamp+' | Characters: '+currentOutputContent.length+'</div><pre>'+currentOutputContent.replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</pre></body></html>';
+    var blob=new Blob([html],{type:'text/html;charset=utf-8'});var url=URL.createObjectURL(blob);
+    var a=document.createElement('a');a.href=url;a.download='output-'+Date.now()+'.html';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+  }
   showToast('✅ บันทึก .html แล้ว');haptic(20);addLog('success','Downloaded output as .html');
 }
 function downloadOutputCSV(){
