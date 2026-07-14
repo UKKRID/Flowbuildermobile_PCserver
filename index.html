@@ -1143,8 +1143,9 @@ function rebuildConns(){
     var el1=nodeEls[fn.id],el2=nodeEls[tn.id];
     var fw=el1?el1.offsetWidth:120,fh=el1?el1.offsetHeight:60;
     var tw=el2?el2.offsetWidth:120;
-    var fx=fn.x+fw/2,fy=fn.y+fh;
-    var tx=tn.x+tw/2,ty=tn.y;
+    // Output port is 12px below bottom, Input port is 12px above top
+    var fx=fn.x+fw/2,fy=fn.y+fh+12;  // Start from output port (12px below bottom)
+    var tx=tn.x+tw/2,ty=tn.y-12;      // End at input port (12px above top)
     var path=document.createElementNS('http://www.w3.org/2000/svg','path');
     path.setAttribute('d','M'+fx+','+fy+' C'+fx+','+(fy+50)+' '+tx+','+(ty-50)+' '+tx+','+ty);
     path.setAttribute('stroke','#6c5ce7');path.setAttribute('stroke-width','2');
