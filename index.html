@@ -860,7 +860,7 @@ function addNodeAt(type,x,y,title){
 function getDefaultConfig(type){
   switch(type){
     case'start':return{command:'',retryOnFail:false,maxRetries:3};
-    case'agent':return{mode:'auto',provider:'mimo',apiKey:'sk-st5kqeqchazoxxh4561ako088k9damc9fgy36r1t9tjznbg6',url:'https://api.xiaomimimo.com/v1/chat/completions',model:'mimo-v2.5',systemPrompt:'IMPORTANT: You must respond ONLY in Thai or English. NEVER respond in Chinese, Japanese, Korean, or any other language. If the user writes in Chinese, reply in Thai or English.',headers:'{}',body:'{"model":"mimo-v2.5","messages":[{"role":"user","content":"{{input}}"}]}',responsePath:'',retryOnFail:true,maxRetries:3};
+    case'agent':return{mode:'auto',provider:'mimo',apiKey:'sk-st5kqeqchazoxxh4561ako088k9damc9fgy36r1t9tjznbg6',url:'https://api.xiaomimimo.com/v1/chat/completions',model:'mimo-v2.5',systemPrompt:'You are a smart AI assistant. Follow the user instructions EXACTLY. If they ask for HTML/CSS, output HTML/CSS. If they ask for Python, output Python. If they ask for JavaScript, output JavaScript. Output the correct code language as requested. Always output code in proper code blocks. Respond in Thai or English only. NEVER respond in Chinese.',headers:'{}',body:'{"model":"mimo-v2.5","messages":[{"role":"user","content":"{{input}}"}]}',responsePath:'',retryOnFail:true,maxRetries:3};
     case'localai':return{host:'localhost',port:11434,model:'gemma4:e4b',systemPrompt:'',bodyTemplate:'{}',retryOnFail:true,maxRetries:3};
     case'prompt':return{template:'{{input}}',separator:'\n---\n'};
     case'search':return{source:'duckduckgo',apiKey:'',apiUrl:''};
