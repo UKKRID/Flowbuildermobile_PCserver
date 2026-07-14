@@ -12,6 +12,19 @@
 <link rel="manifest" href="manifest.json">
 <title>FlowBuilder v2.0</title>
 <style>
+.login-overlay{position:fixed;inset:0;background:var(--bg);z-index:9999;display:flex;align-items:center;justify-content:center;transition:opacity .3s}
+.login-overlay.hidden{opacity:0;pointer-events:none}
+.login-box{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:32px 24px;width:90%;max-width:340px}
+.login-box h2{font-size:20px;margin-bottom:4px;text-align:center}
+.login-box p{font-size:12px;color:var(--muted);text-align:center;margin-bottom:20px}
+.login-box input{width:100%;background:var(--input-bg);border:1px solid var(--border);border-radius:12px;padding:14px;color:var(--text);font-size:14px;margin-bottom:12px;outline:none}
+.login-box input:focus{border-color:var(--accent)}
+.login-box button{width:100%;background:var(--accent);color:white;border:none;border-radius:12px;padding:14px;font-size:14px;font-weight:600;cursor:pointer}
+.login-box button:active{opacity:.8}
+.login-box .error{color:var(--error);font-size:12px;text-align:center;margin-top:8px;display:none}
+.login-box .hint{color:var(--muted);font-size:11px;text-align:center;margin-top:16px}
+</style>
+<style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{height:100%;overflow:hidden}
 body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:var(--text);height:100%;height:100dvh;display:flex;flex-direction:column;transition:background .3s,color .3s;overflow:hidden;position:fixed;width:100%}
@@ -242,6 +255,55 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 </style>
 </head>
 <body>
+<!-- LOGIN OVERLAY -->
+<div class="login-overlay" id="loginOverlay">
+  <div class="login-box">
+    <h2>FlowBuilder</h2>
+    <p>Secure Login</p>
+    <input type="text" id="loginUser" placeholder="Username" autocomplete="username">
+    <input type="password" id="loginPass" placeholder="Password" autocomplete="current-password">
+    <button onclick="doLogin()">Login</button>
+    <div class="error" id="loginError">Invalid credentials</div>
+    <div class="hint">Default: admin / admin123</div>
+  </div>
+</div>
+
+<!-- ADD USER MODAL -->
+<div class="login-overlay hidden" id="addUserModal">
+  <div class="login-box">
+    <h2>Add User</h2>
+    <input type="text" id="newUsername" placeholder="Username">
+    <input type="password" id="newPassword" placeholder="Password">
+    <input type="text" id="newDisplayName" placeholder="Display Name">
+    <input type="email" id="newEmail" placeholder="Email">
+    <select id="newRole" style="width:100%;background:var(--input-bg);border:1px solid var(--border);border-radius:12px;padding:14px;color:var(--text);font-size:14px;margin-bottom:12px">
+      <option value="user">User</option>
+      <option value="admin">Admin</option>
+      <option value="viewer">Viewer</option>
+    </select>
+    <button onclick="addUser()">Create User</button>
+    <button onclick="closeAddUserModal()" style="background:var(--subtle);margin-top:8px">Cancel</button>
+  </div>
+</div>
+
+<!-- FLOW MANAGER MODAL -->
+<div class="login-overlay hidden" id="flowManagerModal">
+  <div class="login-box" style="max-height:80vh;overflow-y:auto">
+    <h2>💾 Saved Flows</h2>
+    <div id="serverFlowList" style="margin:12px 0"></div>
+    <button onclick="closeFlowManager()" style="background:var(--subtle);width:100%">Close</button>
+  </div>
+</div>
+
+<!-- SHARE MODAL -->
+<div class="login-overlay hidden" id="shareModal">
+  <div class="login-box" style="max-height:80vh;overflow-y:auto">
+    <h2>🌐 Shared Flows</h2>
+    <div id="sharedFlowList" style="margin:12px 0"></div>
+    <button onclick="closeShareModal()" style="background:var(--subtle);width:100%">Close</button>
+  </div>
+</div>
+
 <div class="progress" id="progress"></div>
 
 <!-- Header -->
@@ -443,6 +505,21 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 
 <!-- Secondary Actions -->
 <div style="display:flex;gap:6px;flex:0 0 auto">
+<button class="toolbar-btn" style="min-width:44px;border-radius:12px" onclick="showFlowManager()" title="Server Flows">
+💾
+</button>
+<button class="toolbar-btn" style="min-width:44px;border-radius:12px" onclick="saveFlowToServer()" title="Save to Server">
+☁️
+</button>
+<button class="toolbar-btn" style="min-width:44px;border-radius:12px" onclick="shareFlow()" title="Share Flow">
+🔗
+</button>
+<button class="toolbar-btn" style="min-width:44px;border-radius:12px" onclick="showSharedFlows()" title="Browse Shared">
+🌐
+</button>
+<button class="toolbar-btn" style="min-width:44px;border-radius:12px" onclick="importFlowLocal()" title="Import JSON">
+📥
+</button>
 <button class="toolbar-btn" style="min-width:44px;border-radius:12px" onclick="validateFlow()" title="Validate">
 ✓
 </button>
@@ -484,6 +561,18 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 </div>
 </div>
 
+<!-- Users Page (Admin only) -->
+<div class="page" id="usersPage">
+<div class="tpl-section">
+<h2>👥 User Management</h2>
+<div style="margin-bottom:12px">
+  <button onclick="showAddUserModal()" style="background:var(--accent);color:white;border:none;border-radius:12px;padding:12px 20px;font-size:14px;font-weight:600;cursor:pointer">+ Add User</button>
+  <button onclick="loadUsers()" style="background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:12px 20px;font-size:14px;cursor:pointer;margin-left:8px">🔄 Refresh</button>
+</div>
+<div id="userList"></div>
+</div>
+</div>
+
 <!-- Bottom Navigation -->
 <div class="bottom-nav">
 <div class="nav-item active" onclick="showPage('templates')"><span class="icon">📋</span><span class="label">Templates</span></div>
@@ -491,6 +580,7 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 <div class="nav-item" onclick="showPage('canvas')"><span class="icon">🎨</span><span class="label">Canvas</span></div>
 <div class="nav-item" onclick="showPage('chat')"><span class="icon">💬</span><span class="label">Chat</span></div>
 <div class="nav-item" onclick="showPage('history')"><span class="icon">📜</span><span class="label">History</span></div>
+<div class="nav-item" onclick="showUsersPage()"><span class="icon">👥</span><span class="label">Users</span></div>
 <div class="nav-item" onclick="toggleLog()"><span class="icon">📋</span><span class="label">Log</span></div>
 </div>
 
@@ -636,7 +726,7 @@ function tryCommonIPs(){
 }
 
 function testServer(url){
-  return fetch(url+'/api/status',{method:'GET',mode:'cors',signal:AbortSignal.timeout(2000)})
+  return fetch(url+'/api/status',{method:'GET',mode:'cors',headers:authHeaders(),signal:AbortSignal.timeout(2000)})
   .then(function(r){return r.json()})
   .then(function(d){return d&&d.models})
   .catch(function(){return false});
@@ -814,12 +904,17 @@ function showPage(name){
   var pg=document.getElementById(name+'Page');
   if(pg)pg.classList.add('active');
   var navItems=document.querySelectorAll('.nav-item');
-  var pages=['templates','nodes','canvas','chat','history','log'];
+  var pages=['templates','nodes','canvas','chat','history','users','log'];
   var idx=pages.indexOf(name);
   if(idx>=0&&idx<navItems.length)navItems[idx].classList.add('active');
   currentPage=name;
   if(name==='history')renderHistory();
+  if(name==='users')loadUsers();
   haptic(5);
+}
+function showUsersPage(){
+  if(!isAdmin()){showToast('Admin access required');return}
+  showPage('users');
 }
 function toggleTheme(){
   isDark=!isDark;document.body.classList.toggle('light',!isDark);
@@ -838,7 +933,7 @@ function doConnect(){
   dot.className='status-dot connecting';txt.textContent='Connecting...';
   btn.disabled=true;document.getElementById('progress').classList.add('active');
   addLog('info','Connecting to '+serverUrl);
-  fetch(serverUrl+'/api/status',{method:'GET',mode:'cors'})
+  fetch(serverUrl+'/api/status',{method:'GET',mode:'cors',headers:authHeaders()})
   .then(function(r){return r.json()})
   .then(function(d){
     isConnected=true;dot.className='status-dot online';
@@ -1621,19 +1716,18 @@ function sendToAI(text){
   var ca=document.getElementById('chatArea');ca.scrollTop=ca.scrollHeight;
   document.getElementById('progress').classList.add('active');
   
-  // Use MiMo API directly for chat
-  var chatUrl='https://api.xiaomimimo.com/v1/chat/completions';
+  // Use MiMo API via server proxy (API key kept server-side)
+  var chatUrl=serverUrl+'/api/chat';
   var chatBody={
     model:'mimo-v2.5',
     messages:[
       {role:'system',content:'You are a smart AI assistant. Follow user instructions EXACTLY. Respond in Thai or English only. NEVER respond in Chinese.'},
       {role:'user',content:text}
-    ],
-    stream:false
+    ]
   };
   var chatHeaders={
     'Content-Type':'application/json',
-    'Authorization':'Bearer sk-st5kqeqchazoxxh4561ako088k9damc9fgy36r1t9tjznbg6'
+    'Authorization':'Bearer '+authToken
   };
   
   fetch(chatUrl,{method:'POST',mode:'cors',headers:chatHeaders,body:JSON.stringify(chatBody)})
@@ -1852,6 +1946,137 @@ function showHistoryDetail(execId){
 }
 function closeHistoryModal(){document.getElementById('historyModal').classList.remove('open')}
 
+// ===== AUTH =====
+var authToken=localStorage.getItem('fb_auth_token')||'';
+function doLogin(){
+  var u=document.getElementById('loginUser').value;
+  var p=document.getElementById('loginPass').value;
+  var errEl=document.getElementById('loginError');
+  errEl.style.display='none';
+  if(!u||!p){errEl.style.display='block';return}
+  var serverUrl=getServerUrl()||location.origin;
+  fetch(serverUrl+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u,password:p})})
+  .then(function(r){return r.json()})
+  .then(function(d){
+    if(d.token){
+      authToken=d.token;
+      localStorage.setItem('fb_auth_token',d.token);
+      if(d.user&&d.user.role)currentUserRole=d.user.role;
+      document.getElementById('loginOverlay').classList.add('hidden');
+      addLog('info','Authenticated as '+u+' ('+(d.user?d.user.role:'user')+')');
+    }else{
+      errEl.style.display='block';
+    }
+  })
+  .catch(function(){errEl.style.display='block'});
+}
+function checkAuth(){
+  if(authToken){
+    var payload=JSON.parse(atob(authToken.split('.')[1]));
+    if(payload.exp*1000>Date.now()){
+      currentUserRole=payload.role||'user';
+      document.getElementById('loginOverlay').classList.add('hidden');
+      return;
+    }
+  }
+  localStorage.removeItem('fb_auth_token');
+  authToken='';
+  currentUserRole='';
+}
+function authHeaders(){return authToken?{'Authorization':'Bearer '+authToken}:{}};
+
+// ===== USER MANAGEMENT =====
+var currentUserRole='';
+function getCurrentUser(){
+  if(!authToken)return null;
+  try{return JSON.parse(atob(authToken.split('.')[1]))}catch(e){return null}
+}
+function isAdmin(){return currentUserRole==='admin'}
+function loadUsers(){
+  var serverUrl=getServerUrl()||location.origin;
+  fetch(serverUrl+'/api/users',{method:'GET',headers:authHeaders()})
+  .then(function(r){return r.json()})
+  .then(function(d){
+    if(d.users){
+      var container=document.getElementById('userList');
+      if(!container)return;
+      container.innerHTML=d.users.map(function(u){
+        var roleColor=u.role==='admin'?'var(--error)':u.role==='user'?'var(--accent)':'var(--muted)';
+        var statusColor=u.active?'var(--success)':'var(--error)';
+        return'<div class="user-item" style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center">'+
+          '<div><div style="font-weight:600">'+escHtml(u.displayName||u.username)+'</div>'+
+          '<div style="font-size:11px;color:var(--muted)">@'+escHtml(u.username)+' | '+escHtml(u.email||'')+'</div></div>'+
+          '<div style="display:flex;gap:8px;align-items:center">'+
+          '<span style="font-size:10px;padding:3px 8px;border-radius:8px;background:'+roleColor+';color:white">'+u.role+'</span>'+
+          '<span style="font-size:10px;padding:3px 8px;border-radius:8px;background:'+statusColor+';color:white">'+(u.active?'Active':'Disabled')+'</span>'+
+          '<button onclick="editUser('+u.id+')" style="background:var(--accent);color:white;border:none;border-radius:8px;padding:6px 10px;font-size:11px;cursor:pointer">Edit</button>'+
+          '<button onclick="deleteUser('+u.id+',\''+escHtml(u.username)+'\')" style="background:var(--error);color:white;border:none;border-radius:8px;padding:6px 10px;font-size:11px;cursor:pointer">Del</button>'+
+          '</div></div>';
+      }).join('');
+      if(d.users.length===0)container.innerHTML='<div style="text-align:center;color:var(--muted);padding:20px">No users</div>';
+    }
+  })
+  .catch(function(e){showToast('Error loading users: '+e.message)});
+}
+function showAddUserModal(){
+  document.getElementById('addUserModal').classList.add('open');
+}
+function closeAddUserModal(){
+  document.getElementById('addUserModal').classList.remove('open');
+}
+function addUser(){
+  var username=document.getElementById('newUsername').value.trim();
+  var password=document.getElementById('newPassword').value.trim();
+  var role=document.getElementById('newRole').value;
+  var displayName=document.getElementById('newDisplayName').value.trim();
+  var email=document.getElementById('newEmail').value.trim();
+  if(!username||!password){showToast('Username and password required');return}
+  var serverUrl=getServerUrl()||location.origin;
+  fetch(serverUrl+'/api/users',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),
+    body:JSON.stringify({username:username,password:password,role:role,displayName:displayName||username,email:email})
+  })
+  .then(function(r){return r.json()})
+  .then(function(d){
+    if(d.id){
+      showToast('User created: '+d.username);
+      closeAddUserModal();
+      loadUsers();
+      document.getElementById('newUsername').value='';
+      document.getElementById('newPassword').value='';
+      document.getElementById('newDisplayName').value='';
+      document.getElementById('newEmail').value='';
+    }else{
+      showToast('Error: '+(d.error||'Unknown'));
+    }
+  })
+  .catch(function(e){showToast('Error: '+e.message)});
+}
+function editUser(userId){
+  var newRole=prompt('Enter new role (admin/user/viewer):');
+  if(!newRole||!['admin','user','viewer'].includes(newRole))return;
+  var serverUrl=getServerUrl()||location.origin;
+  fetch(serverUrl+'/api/users/'+userId,{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),
+    body:JSON.stringify({role:newRole})
+  })
+  .then(function(r){return r.json()})
+  .then(function(d){
+    if(d.id){showToast('User updated');loadUsers()}
+    else{showToast('Error: '+(d.error||'Unknown'))}
+  })
+  .catch(function(e){showToast('Error: '+e.message)});
+}
+function deleteUser(userId,username){
+  if(!confirm('Delete user "'+username+'"?'))return;
+  var serverUrl=getServerUrl()||location.origin;
+  fetch(serverUrl+'/api/users/'+userId,{method:'DELETE',headers:authHeaders()})
+  .then(function(r){return r.json()})
+  .then(function(d){
+    if(d.message){showToast('User deleted');loadUsers()}
+    else{showToast('Error: '+(d.error||'Unknown'))}
+  })
+  .catch(function(e){showToast('Error: '+e.message)});
+}
+
 // ===== LOCAL STORAGE =====
 function saveToStorage(){try{localStorage.setItem('fb_nodes',JSON.stringify(nodes));localStorage.setItem('fb_conns',JSON.stringify(conns));localStorage.setItem('fb_nid',String(nid))}catch(e){}}
 function loadFromStorage(){
@@ -1863,6 +2088,161 @@ function saveExecutionHistory(){try{localStorage.setItem('fb_history',JSON.strin
 function loadExecutionHistory(){try{var saved=localStorage.getItem('fb_history');if(saved){executionHistory=JSON.parse(saved)}}catch(e){}}
 var autoSaveInterval=setInterval(saveToStorage,1000);
 
+// ===== FLOW IMPORT/EXPORT (Server) =====
+function saveFlowToServer(){
+  var serverUrl=getServerUrl()||location.origin;
+  var flowName=prompt('Flow name:','My Flow');
+  if(!flowName)return;
+  fetch(serverUrl+'/api/flows',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),
+    body:JSON.stringify({name:flowName,nodes:nodes,connections:conns,settings:{}})
+  })
+  .then(function(r){return r.json()})
+  .then(function(d){
+    if(d.id){showToast('Saved: '+flowName);addLog('success','Flow saved to server: '+flowName)}
+    else{showToast('Error: '+(d.error||'Unknown'))}
+  })
+  .catch(function(e){showToast('Error: '+e.message)});
+}
+function loadFlowsFromServer(){
+  var serverUrl=getServerUrl()||location.origin;
+  fetch(serverUrl+'/api/flows',{method:'GET',headers:authHeaders()})
+  .then(function(r){return r.json()})
+  .then(function(d){
+    if(d.flows){
+      var container=document.getElementById('serverFlowList');
+      if(!container)return;
+      if(d.flows.length===0){container.innerHTML='<div style="text-align:center;color:var(--muted);padding:20px">No saved flows</div>';return}
+      container.innerHTML=d.flows.map(function(f){
+        return'<div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center">'+
+          '<div><div style="font-weight:600">'+escHtml(f.name)+'</div>'+
+          '<div style="font-size:11px;color:var(--muted)">Nodes: '+(f.nodeCount||0)+' | Updated: '+(f.updatedAt?f.updatedAt.split('T')[0]:'-')+'</div></div>'+
+          '<div style="display:flex;gap:6px">'+
+          '<button onclick="loadFlowFromServer(\''+f.id+'\')" style="background:var(--accent);color:white;border:none;border-radius:8px;padding:6px 10px;font-size:11px;cursor:pointer">Load</button>'+
+          '<button onclick="exportFlowFromServer(\''+f.id+'\')" style="background:var(--success);color:white;border:none;border-radius:8px;padding:6px 10px;font-size:11px;cursor:pointer">Export</button>'+
+          '<button onclick="deleteFlowFromServer(\''+f.id+'\')" style="background:var(--error);color:white;border:none;border-radius:8px;padding:6px 10px;font-size:11px;cursor:pointer">Del</button>'+
+          '</div></div>';
+      }).join('');
+    }
+  })
+  .catch(function(e){showToast('Error: '+e.message)});
+}
+function loadFlowFromServer(flowId){
+  var serverUrl=getServerUrl()||location.origin;
+  fetch(serverUrl+'/api/flows/'+flowId,{method:'GET',headers:authHeaders()})
+  .then(function(r){return r.json()})
+  .then(function(d){
+    if(d.nodes){
+      clearCanvas();nodes=[];conns=[];nid=0;
+      nodes=d.nodes;conns=d.connections||[];
+      nid=Math.max.apply(null,nodes.map(function(n){return n.id}))+1;
+      nodes.forEach(function(n){drawNode(n)});rebuildConns();saveToStorage();
+      showToast('Loaded: '+(d.name||flowId));addLog('success','Flow loaded from server');
+    }else{showToast('Error: '+(d.error||'Not found'))}
+  })
+  .catch(function(e){showToast('Error: '+e.message)});
+}
+function exportFlowFromServer(flowId){
+  var serverUrl=getServerUrl()||location.origin;
+  window.open(serverUrl+'/api/flows/'+flowId+'?export=1&_token='+authToken);
+  showToast('Exporting flow...');addLog('info','Flow export started');
+}
+function deleteFlowFromServer(flowId){
+  if(!confirm('Delete this flow?'))return;
+  var serverUrl=getServerUrl()||location.origin;
+  fetch(serverUrl+'/api/flows/'+flowId,{method:'DELETE',headers:authHeaders()})
+  .then(function(r){return r.json()})
+  .then(function(d){
+    if(d.message){showToast('Deleted');loadFlowsFromServer()}
+    else{showToast('Error: '+(d.error||'Unknown'))}
+  })
+  .catch(function(e){showToast('Error: '+e.message)});
+}
+function exportFlowLocal(){
+  var data={format:'flowbuilder-mobile',version:'2.0',exportedAt:new Date().toISOString(),flow:{name:'Exported Flow',nodes:nodes,connections:conns,settings:{}}};
+  var blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  var url=URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;a.download='flow-'+Date.now()+'.flow.json';
+  document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+  showToast('Exported locally');addLog('info','Flow exported as JSON');haptic(20);
+}
+function importFlowLocal(){
+  var input=document.createElement('input');input.type='file';input.accept='.json,.flow.json';
+  input.onchange=function(e){
+    var file=e.target.files[0];if(!file)return;
+    var reader=new FileReader();
+    reader.onload=function(ev){
+      try{
+        var data=JSON.parse(ev.target.result);
+        var flowData=data.flow||data;
+        if(!flowData.nodes){showToast('Invalid flow file');return}
+        clearCanvas();nodes=[];conns=[];nid=0;
+        nodes=flowData.nodes;conns=flowData.connections||[];
+        nid=nodes.length>0?Math.max.apply(null,nodes.map(function(n){return n.id}))+1:0;
+        nodes.forEach(function(n){drawNode(n)});rebuildConns();saveToStorage();
+        showToast('Imported: '+(flowData.name||'Flow'));addLog('success','Flow imported from file');
+      }catch(e){showToast('Invalid JSON file')}
+    };
+    reader.readAsText(file);
+  };
+  input.click();
+}
+function showFlowManager(){
+  document.getElementById('flowManagerModal').classList.add('open');
+  loadFlowsFromServer();
+}
+function closeFlowManager(){document.getElementById('flowManagerModal').classList.remove('open')}
+
+// ===== FLOW SHARING =====
+function shareFlow(){
+  var serverUrl=getServerUrl()||location.origin;
+  var flowId=prompt('Enter flow ID to share (from saved flows):');
+  if(!flowId)return;
+  fetch(serverUrl+'/api/flows/'+flowId+'/share',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders())})
+  .then(function(r){return r.json()})
+  .then(function(d){
+    if(d.shareUrl){
+      var shareText='🔗 Shared Flow: '+d.shareUrl;
+      if(navigator.share){
+        navigator.share({title:'Shared Flow',url:d.shareUrl}).catch(function(){});
+      }else{
+        prompt('Copy this share link:',d.shareUrl);
+      }
+      showToast('Flow shared!');addLog('success','Flow shared: '+d.shareId);
+    }else{
+      showToast('Error: '+(d.error||'Unknown'));
+    }
+  })
+  .catch(function(e){showToast('Error: '+e.message)});
+}
+function showSharedFlows(){
+  var serverUrl=getServerUrl()||location.origin;
+  fetch(serverUrl+'/api/shared',{method:'GET'})
+  .then(function(r){return r.json()})
+  .then(function(d){
+    if(d.flows){
+      var container=document.getElementById('sharedFlowList');
+      if(!container)return;
+      if(d.flows.length===0){container.innerHTML='<div style="text-align:center;color:var(--muted);padding:20px">No shared flows yet</div>';return}
+      container.innerHTML=d.flows.map(function(f){
+        return'<div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center">'+
+          '<div><div style="font-weight:600">'+escHtml(f.name)+'</div>'+
+          '<div style="font-size:11px;color:var(--muted)">By: '+escHtml(f.ownerUsername||'?')+' | Nodes: '+(f.nodeCount||0)+' | Views: '+(f.views||0)+'</div></div>'+
+          '<div style="display:flex;gap:6px">'+
+          '<button onclick="viewSharedFlow(\''+f.id+'\')" style="background:var(--accent);color:white;border:none;border-radius:8px;padding:6px 10px;font-size:11px;cursor:pointer">View</button>'+
+          '</div></div>';
+      }).join('');
+    }
+  })
+  .catch(function(e){showToast('Error: '+e.message)});
+}
+function viewSharedFlow(shareId){
+  window.open(location.origin+'/share.html?id='+shareId,'_blank');
+}
+function showShareModal(){
+  document.getElementById('shareModal').classList.add('open');
+  showSharedFlows();
+}
+function closeShareModal(){document.getElementById('shareModal').classList.remove('open')}
+
 // ===== KEYBOARD =====
 document.getElementById('chatInput').addEventListener('keypress',function(e){if(e.key==='Enter')send()});
 
@@ -1870,7 +2250,8 @@ document.getElementById('chatInput').addEventListener('keypress',function(e){if(
 document.addEventListener('gesturestart',function(e){e.preventDefault()});
 
 // ===== INIT =====
-addLog('info','FlowBuilder v2.0 ready (100% mobile-first)');
+checkAuth();
+addLog('info','FlowBuilder v2.0 ready (100% mobile-first + security)');
 loadFromStorage();loadExecutionHistory();
 // Auto-connect: try last server, then common IPs
 setTimeout(tryAutoConnect,500);
