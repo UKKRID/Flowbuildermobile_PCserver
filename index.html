@@ -767,6 +767,13 @@ var NODE_META={
     service:'Local (no API)',
     configHint:'Select action: log, throw, or fallback'
   },
+  verify:{
+    icon:'✅',color:'#00b894',label:'Output Verifier',
+    desc:'Verify output matches input',
+    details:'Check if AI output matches the requested language/format',
+    service:'Local (no API)',
+    configHint:'Checks: HTML contains <html or <div, Python contains def, JavaScript contains function'
+  },
   retry:{
     icon:'🔄',color:'#fdcb6e',label:'Retry Logic',
     desc:'Retry failed operations',
@@ -957,6 +964,7 @@ function getDefaultConfig(type){
     case'metrics':return{model:'',prompt:''};
     case'output':return{};case'end':return{};
     case'error':return{action:'log',fallbackValue:''};
+    case'verify':return{checkType:'auto',expectedFormat:''};
     case'retry':return{maxRetries:3,retryDelay:1000,backoff:'exponential'};
     case'webhook':return{method:'POST',path:'/webhook',headers:'{}'};
     default:return{};
@@ -1514,8 +1522,14 @@ function processNode(n,ctx){
         else if(c.provider==='claude'){agentUrl='https://api.anthropic.com/v1/messages'}
         else if(c.provider==='openai'){agentUrl='https://api.openai.com/v1/chat/completions'}
         else{agentUrl=serverUrl+'/api/ollama/api/chat'} // Fallback to local
+        
+        // Build body with {{input}} replacement
+        var bodyStr=c.body||'{"model":"mimo-v2.5","messages":[{"role":"user","content":"{{input}}"}]}';
+        // Replace {{input}} with actual input
+        bodyStr=bodyStr.replace(/\{\{input\}\}/g,ctx.input||'').replace(/\{\{command\}\}/g,ctx.input||'');
+        
         var agentBody={};
-        try{agentBody=JSON.parse(c.body||'{}')}catch(e){}
+        try{agentBody=JSON.parse(bodyStr)}catch(e){}
         if(!agentBody.model)agentBody.model=c.model||selectedModel;
         if(!agentBody.messages)agentBody.messages=[{role:'user',content:ctx.input||''}];
         if(c.systemPrompt)agentBody.messages.unshift({role:'system',content:c.systemPrompt});
@@ -1559,6 +1573,30 @@ function processNode(n,ctx){
       case'output':showOutput(ctx.response||ctx.input||'No output');resolve({value:ctx.response});break;
       case'end':resolve({value:ctx.response});break;
       case'error':addLog('error','Error handled: '+(ctx.error||'Unknown'));if(c.action==='fallback'){ctx.response=c.fallbackValue||'';ctx.input=ctx.response}resolve({value:ctx.response});break;
+      case'verify':
+        var input=ctx.input||'';
+        var output=ctx.response||ctx.input||'';
+        var checks=[];
+        // Check if output matches expected format
+        var hasHTML=output.indexOf('<html')>=0||output.indexOf('<div')>=0||output.indexOf('<style')>=0||output.indexOf('<!DOCTYPE')>=0;
+        var hasPython=output.indexOf('def ')>=0||output.indexOf('import ')>=0;
+        var hasJS=output.indexOf('function ')>=0||output.indexOf('const ')>=0||output.indexOf('let ')>=0;
+        var hasCodeBlock=output.indexOf('```')>=0;
+        // Check if input requested specific format
+        var requestedHTML=input.indexOf('html')>=0||input.indexOf('css')>=0||input.indexOf('เว็บ')>=0;
+        var requestedPython=input.indexOf('python')>=0||input.indexOf('Python')>=0;
+        var requestedJS=input.indexOf('javascript')>=0||input.indexOf('JavaScript')>=0||input.indexOf('js')>=0;
+        // Verify
+        if(requestedHTML&&hasHTML){checks.push('✅ HTML/CSS ถูกต้อง');ctx.response='✅ PASS: Output is HTML/CSS as requested'}
+        else if(requestedHTML&&!hasHTML){checks.push('❌ ต้องการ HTML แต่ได้ '+(hasPython?'Python':hasJS?'JavaScript':'Other'));ctx.response='❌ FAIL: Expected HTML/CSS but got '+(hasPython?'Python':hasJS?'JavaScript':'other')}
+        else if(requestedPython&&hasPython){checks.push('✅ Python ถูกต้อง');ctx.response='✅ PASS: Output is Python as requested'}
+        else if(requestedPython&&!hasPython){checks.push('❌ ต้องการ Python แต่ได้ '+(hasHTML?'HTML':hasJS?'JavaScript':'Other'));ctx.response='❌ FAIL: Expected Python but got '+(hasHTML?'HTML':hasJS?'JavaScript':'other')}
+        else if(requestedJS&&hasJS){checks.push('✅ JavaScript ถูกต้อง');ctx.response='✅ PASS: Output is JavaScript as requested'}
+        else if(requestedJS&&!hasJS){checks.push('❌ ต้องการ JavaScript แต่ได้ '+(hasHTML?'HTML':hasPython?'Python':'Other'));ctx.response='❌ FAIL: Expected JavaScript but got '+(hasHTML?'HTML':hasPython?'Python':'other')}
+        else if(hasCodeBlock){checks.push('✅ มี code block');ctx.response='✅ PASS: Output contains code block'}
+        else{checks.push('⚠️ ไม่แน่ใจ');ctx.response='⚠️ Cannot verify format'}
+        addLog('info','Verify: '+checks.join(', '));
+        resolve({value:ctx.response});break;
       case'retry':setTimeout(function(){resolve({value:ctx.response})},c.retryDelay||1000);break;
       case'webhook':ctx.response='[Webhook: '+c.path+']';resolve({value:ctx.response});break;
       default:resolve({value:''});
