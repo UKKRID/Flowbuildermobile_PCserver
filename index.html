@@ -175,6 +175,8 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 .msg.assistant{align-self:flex-start;background:var(--gradient-card);border:1px solid var(--border);border-bottom-left-radius:6px;cursor:pointer;box-shadow:var(--shadow-sm);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .msg.assistant:active{transform:scale(.98);box-shadow:var(--shadow-md)}
 .msg.error{align-self:flex-start;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.3);backdrop-filter:blur(8px)}
+.msg-view-btn{margin-top:8px;padding:6px 12px;background:rgba(99,102,241,.15);border:1px solid rgba(99,102,241,.3);border-radius:8px;font-size:11px;font-weight:600;color:var(--accent);cursor:pointer;text-align:center;transition:all .2s}
+.msg-view-btn:active{background:rgba(99,102,241,.25);transform:scale(.97)}
 .msg-time{font-size:10px;color:var(--subtle);margin-top:6px}
 .msg.user .msg-time{color:rgba(255,255,255,.6)}
 .thinking{display:flex;gap:8px;padding:18px;align-self:flex-start}
@@ -520,8 +522,7 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 <!-- Canvas Page -->
 <div class="page" id="canvasPage">
 <div class="canvas-area" id="canvasArea">
-<svg class="conn" id="connSvg" style="position:absolute;top:0;left:0;width:2000px;height:2000px;pointer-events:none;z-index:5"></svg>
-<div id="canvas"></div>
+<div id="canvas"><svg class="conn" id="connSvg" style="position:absolute;top:0;left:0;width:2000px;height:2000px;pointer-events:none;z-index:5"></svg></div>
 </div>
 <div class="canvas-toolbar">
 <!-- Zoom Controls -->
@@ -1431,7 +1432,7 @@ function rebuildConns(){
     var tx=tn.x+tw/2,ty=tn.y-12;      // End at input port (12px above top)
     var path=document.createElementNS('http://www.w3.org/2000/svg','path');
     path.setAttribute('d','M'+fx+','+fy+' C'+fx+','+(fy+50)+' '+tx+','+(ty-50)+' '+tx+','+ty);
-    path.setAttribute('stroke','#6c5ce7');path.setAttribute('stroke-width','2');
+    path.setAttribute('stroke','#818cf8');path.setAttribute('stroke-width','2');
     path.setAttribute('fill','none');path.setAttribute('opacity','0.5');
     path.setAttribute('stroke-dasharray','6,4');
     path.style.animation='dashMove 1s linear infinite';
@@ -1986,9 +1987,18 @@ function addMessage(role,content){
   var chatArea=document.getElementById('chatArea'),empty=chatArea.querySelector('.chat-empty');if(empty)empty.remove();
   var msg=document.createElement('div');msg.className='msg '+role;
   var time=new Date().toLocaleTimeString('en-US',{hour12:false,hour:'2-digit',minute:'2-digit'});
-  if(role==='assistant'){var preview=content.length>200?content.substring(0,200)+'...':content;msg.innerHTML='<div>'+escHtml(preview).replace(/\n/g,'<br>')+'</div><div class="msg-time">'+time+' | tap to view full</div>';msg.onclick=function(){showOutput(content)}}
+  if(role==='assistant'){
+    var preview=content.length>200?content.substring(0,200)+'...':content;
+    var viewBtn='<div class="msg-view-btn" onclick="event.stopPropagation();showOutput(\''+content.replace(/'/g,"\\'").replace(/\\/g,"\\\\").replace(/\n/g,"\\n")+'\')">👁️ View Full ('+content.length+' chars)</div>';
+    msg.innerHTML='<div>'+escHtml(preview).replace(/\n/g,'<br>')+'</div>'+viewBtn+'<div class="msg-time">'+time+'</div>';
+    msg.onclick=function(){showOutput(content)};
+  }
   else if(role==='error'){msg.innerHTML='<div>'+escHtml(content)+'</div><div class="msg-time">'+time+'</div>'}
-  else{msg.innerHTML='<div>'+escHtml(content)+'</div><div class="msg-time">'+time+'</div>'}
+  else{
+    var userViewBtn=content.length>100?'<div class="msg-view-btn" onclick="event.stopPropagation();showOutput(\''+content.replace(/'/g,"\\'").replace(/\\/g,"\\\\").replace(/\n/g,"\\n")+'\')">👁️ View ('+content.length+' chars)</div>':'';
+    msg.innerHTML='<div>'+escHtml(content).replace(/\n/g,'<br>')+'</div>'+userViewBtn+'<div class="msg-time">'+time+'</div>';
+    if(content.length>100)msg.onclick=function(){showOutput(content)};
+  }
   chatArea.appendChild(msg);chatArea.scrollTop=chatArea.scrollHeight;
 }
 function send(){
