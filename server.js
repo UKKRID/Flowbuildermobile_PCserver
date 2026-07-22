@@ -9,7 +9,7 @@ const HTTPS_PORT = 8443;
 const BASE = __dirname;
 const OLLAMA_HOST = '127.0.0.1';
 const OLLAMA_PORT = 11434;
-const MIMO_API_KEY = process.env.MIMO_API_KEY || 'sk-st5kqeqchazoxxh4561ako088k9damc9fgy36r1t9tjznbg6';
+const MIMO_API_KEY = process.env.MIMO_API_KEY || 'sk-sc74wh1nvcvzrfec9zjw4svhakeaevo0nt40ybk8r02u9tvv';
 const MIMO_API_URL = 'https://api.xiaomimimo.com/v1/chat/completions';
 
 // ==================== HTTPS CONFIG ====================
@@ -316,9 +316,8 @@ setInterval(() => {
 
 // 3. CORS
 function setCORS(res, origin) {
-    const allowed = ALLOWED_ORIGINS.includes(origin) || ALLOWED_ORIGINS.includes('*');
-    res.setHeader('Access-Control-Allow-Origin', allowed ? (ALLOWED_ORIGINS.includes('*') ? '*' : origin) : ALLOWED_ORIGINS[0]);
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-API-Key');
     res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.setHeader('Access-Control-Max-Age', '86400');
@@ -396,7 +395,7 @@ function proxyToOllama(targetPath, method, body) {
                 'Content-Type': 'application/json',
                 ...(postData ? { 'Content-Length': Buffer.byteLength(postData) } : {})
             },
-            timeout: 30000
+            timeout: 420000
         };
 
         const proxyReq = http.request(options, proxyRes => {
@@ -490,6 +489,67 @@ async function handleRequest(req, res) {
         } catch (err) {
             res.writeHead(200, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ ollama: 'offline', models: [], error: err.message }));
+        }
+        return;
+    }
+
+    // MiMo Chat (public - no auth required)
+    if (req.url === '/api/chat' && req.method === 'POST') {
+        try {
+            const body = JSON.parse(await readBody(req));
+            const chatBody = {
+                model: body.model || 'mimo-v2.5',
+                messages: body.messages || [{ role: 'user', content: 'hello' }],
+                stream: false
+            };
+
+            const postData = JSON.stringify(chatBody);
+            const chatResult = await new Promise((resolve, reject) => {
+                const proxyReq = https.request({
+                    hostname: 'api.xiaomimimo.com',
+                    port: 443,
+                    path: '/v1/chat/completions',
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + MIMO_API_KEY,
+                        'Content-Length': Buffer.byteLength(postData)
+                    },
+                    timeout: 420000
+                }, proxyRes => {
+                    let data = '';
+                    proxyRes.on('data', chunk => data += chunk);
+                    proxyRes.on('end', () => resolve({ status: proxyRes.statusCode, data: data }));
+                });
+                proxyReq.on('error', reject);
+                proxyReq.on('timeout', () => { proxyReq.destroy(); reject(new Error('Timeout')); });
+                proxyReq.write(postData);
+                proxyReq.end();
+            });
+
+            auditLog('MIMO_CHAT', clientIP, { model: chatBody.model });
+            res.writeHead(chatResult.status, { 'Content-Type': 'application/json' });
+            res.end(chatResult.data);
+        } catch (err) {
+            auditLog('CHAT_ERROR', clientIP, { error: err.message });
+            res.writeHead(500, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'Chat proxy error' }));
+        }
+        return;
+    }
+
+    // Ollama Chat (public - no auth required)
+    if (req.url === '/api/ollama/api/chat' && req.method === 'POST') {
+        try {
+            const body = JSON.parse(await readBody(req));
+            const result = await proxyToOllama('/api/chat', 'POST', body);
+            auditLog('OLLAMA_CHAT', clientIP, { model: body.model });
+            res.writeHead(result.status, { 'Content-Type': 'application/json' });
+            res.end(result.data);
+        } catch (err) {
+            auditLog('OLLAMA_CHAT_ERROR', clientIP, { error: err.message });
+            res.writeHead(500, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'Ollama chat error' }));
         }
         return;
     }
@@ -774,7 +834,7 @@ async function handleRequest(req, res) {
     // Update flow
     if (req.url.startsWith('/api/flows/') && req.method === 'PUT') {
         try {
-            const flowId = req.url.split('/api/flows/')[1];
+            const flowId = req.url.split('/api/flows/')[1].split('?')[0];
             const body = JSON.parse(await readBody(req));
             const flows = loadFlows(currentUser.id || currentUser.username);
             const existing = flows.find(f => f.id === flowId);
@@ -802,7 +862,7 @@ async function handleRequest(req, res) {
     // Delete flow
     if (req.url.startsWith('/api/flows/') && req.method === 'DELETE') {
         try {
-            const flowId = req.url.split('/api/flows/')[1];
+            const flowId = req.url.split('/api/flows/')[1].split('?')[0];
             const deleted = deleteFlow(currentUser.id || currentUser.username, flowId);
             if (!deleted) {
                 res.writeHead(404, { 'Content-Type': 'application/json' });
@@ -836,7 +896,7 @@ async function handleRequest(req, res) {
             auditLog('EXPORT_FLOW', clientIP, { by: currentUser.username, flowId });
             res.writeHead(200, {
                 'Content-Type': 'application/json',
-                'Content-Disposition': 'attachment; filename="' + (flow.name || flowId) + '.flow.json"'
+                'Content-Disposition': 'attachment; filename="' + (flow.name || flowId).replace(/[^a-zA-Z0-9_\- ]/g, '') + '.flow.json"'
             });
             res.end(JSON.stringify(exportData, null, 2));
         } catch { res.writeHead(400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'Export failed' })); }
@@ -883,7 +943,8 @@ async function handleRequest(req, res) {
                 res.end(JSON.stringify({ error: 'Flow not found' }));
                 return;
             }
-            const shareUrl = req.headers['origin'] + '/share.html?id=' + shareId;
+            const origin = req.headers['origin'] || req.headers['referer'] || ('http://' + (req.headers['host'] || 'localhost:' + PORT));
+            const shareUrl = origin.replace(/\/$/, '') + '/share.html?id=' + shareId;
             auditLog('SHARE_FLOW', clientIP, { by: currentUser.username, flowId, shareId });
             res.writeHead(201, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ shareId, shareUrl }));
@@ -921,48 +982,6 @@ async function handleRequest(req, res) {
         } catch (err) {
             res.writeHead(500, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ error: 'Proxy error' }));
-        }
-        return;
-    }
-
-    // MiMo Chat Proxy
-    if (req.url === '/api/chat' && req.method === 'POST') {
-        try {
-            const body = JSON.parse(await readBody(req));
-            const chatBody = {
-                model: body.model || 'mimo-v2.5',
-                messages: body.messages || [{ role: 'user', content: 'hello' }],
-                stream: false
-            };
-            const postData = JSON.stringify(chatBody);
-            const chatResult = await new Promise((resolve, reject) => {
-                const proxyReq = https.request({
-                    hostname: 'api.xiaomimimo.com',
-                    port: 443,
-                    path: '/v1/chat/completions',
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': 'Bearer ' + MIMO_API_KEY,
-                        'Content-Length': Buffer.byteLength(postData)
-                    },
-                    timeout: 30000
-                }, proxyRes => {
-                    let data = '';
-                    proxyRes.on('data', chunk => data += chunk);
-                    proxyRes.on('end', () => resolve({ status: proxyRes.statusCode, data: data }));
-                });
-                proxyReq.on('error', reject);
-                proxyReq.on('timeout', () => { proxyReq.destroy(); reject(new Error('Timeout')); });
-                proxyReq.write(postData);
-                proxyReq.end();
-            });
-            auditLog('MIMO_CHAT', clientIP, { model: chatBody.model });
-            res.writeHead(chatResult.status, { 'Content-Type': 'application/json' });
-            res.end(chatResult.data);
-        } catch (err) {
-            res.writeHead(500, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: 'Chat proxy error' }));
         }
         return;
     }
