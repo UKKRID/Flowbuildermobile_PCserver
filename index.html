@@ -658,6 +658,41 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 </div>
 </div>
 
+<!-- Wireframe Page -->
+<div class="page" id="wireframePage">
+<div class="tpl-section">
+<h2>📐 Grid Wireframe Builder</h2>
+<p style="font-size:12px;color:var(--muted);margin-bottom:12px">ลากบนกริดเพื่อวาง block แล้วกด "สร้าง Prompt" เพื่อส่งให้ AI เขียนโค้ด</p>
+
+<div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+<div style="flex:1;min-width:80px"><label style="font-size:11px;color:var(--muted)">คอลัมน์</label><input type="number" id="wfCols" value="12" min="2" max="24" style="width:100%;background:var(--input-bg);border:1px solid var(--border);border-radius:8px;padding:8px;color:var(--text);font-size:13px"></div>
+<div style="flex:1;min-width:80px"><label style="font-size:11px;color:var(--muted)">แถว</label><input type="number" id="wfRows" value="10" min="2" max="30" style="width:100%;background:var(--input-bg);border:1px solid var(--border);border-radius:8px;padding:8px;color:var(--text);font-size:13px"></div>
+<button onclick="wfApplyGrid()" style="background:var(--gradient-accent);color:white;border:none;border-radius:10px;padding:10px 16px;font-size:12px;font-weight:600;cursor:pointer;min-height:40px">อัปเดตกริด</button>
+</div>
+
+<div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+<button onclick="wfClearAll()" style="background:var(--glass);border:1px solid var(--glass-border);border-radius:8px;padding:8px 12px;color:var(--text);font-size:11px;cursor:pointer">🗑 ล้าง</button>
+<button onclick="wfLoadSample()" style="background:var(--glass);border:1px solid var(--glass-border);border-radius:8px;padding:8px 12px;color:var(--text);font-size:11px;cursor:pointer">✨ ตัวอย่าง</button>
+<button onclick="wfGenPrompt()" style="background:var(--gradient-accent);color:white;border:none;border-radius:8px;padding:8px 16px;font-size:12px;font-weight:700;cursor:pointer;margin-left:auto">⚡ สร้าง Prompt</button>
+</div>
+
+<div id="wfBlockTypes" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px"></div>
+
+<div style="background:var(--gradient-card);border:1px solid var(--border);border-radius:14px;padding:10px;overflow:auto;max-height:300px">
+<div id="wfGrid" style="display:grid;position:relative;background-image:linear-gradient(rgba(99,102,241,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(99,102,241,.08) 1px,transparent 1px);border:1px solid var(--border);border-radius:8px;user-select:none"></div>
+</div>
+
+<div style="margin-top:12px">
+<h3 style="font-size:13px;color:var(--accent);margin-bottom:8px">Prompt สำหรับ AI</h3>
+<textarea id="wfPromptOut" placeholder="กด 'สร้าง Prompt' เพื่อสร้างคำสั่ง..." readonly style="width:100%;min-height:120px;background:var(--input-bg);border:1px solid var(--border);border-radius:10px;padding:10px;color:var(--text);font-size:12px;font-family:monospace;resize:vertical"></textarea>
+<div style="display:flex;gap:8px;margin-top:8px">
+<button onclick="wfCopyPrompt()" style="background:var(--gradient-accent);color:white;border:none;border-radius:8px;padding:10px 16px;font-size:12px;font-weight:600;cursor:pointer">📋 คัดลอก</button>
+<button onclick="wfSendToFlow()" style="background:var(--glass);border:1px solid var(--glass-border);border-radius:8px;padding:10px 16px;color:var(--text);font-size:12px;cursor:pointer">🚀 ส่งเข้า Flow</button>
+</div>
+</div>
+</div>
+</div>
+
 <!-- History Page -->
 <div class="page" id="historyPage">
 <div class="tpl-section">
@@ -683,9 +718,9 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 <div class="nav-item active" onclick="showPage('templates')"><span class="icon">📋</span><span class="label">Templates</span></div>
 <div class="nav-item" onclick="showPage('nodes')"><span class="icon">📦</span><span class="label">Nodes</span></div>
 <div class="nav-item" onclick="showPage('canvas')"><span class="icon">🎨</span><span class="label">Canvas</span></div>
+<div class="nav-item" onclick="showPage('wireframe')"><span class="icon">📐</span><span class="label">Wireframe</span></div>
 <div class="nav-item" onclick="showPage('chat')"><span class="icon">💬</span><span class="label">Chat</span></div>
 <div class="nav-item" onclick="showPage('history')"><span class="icon">📜</span><span class="label">History</span></div>
-<div class="nav-item" onclick="showUsersPage()"><span class="icon">👥</span><span class="label">Users</span></div>
 <div class="nav-item" onclick="toggleLog()"><span class="icon">📋</span><span class="label">Log</span></div>
 </div>
 
@@ -1059,12 +1094,12 @@ function showPage(name){
   var pg=document.getElementById(name+'Page');
   if(pg)pg.classList.add('active');
   var navItems=document.querySelectorAll('.nav-item');
-  var pages=['templates','nodes','canvas','chat','history','users','log'];
+  var pages=['templates','nodes','canvas','wireframe','chat','history','log'];
   var idx=pages.indexOf(name);
   if(idx>=0&&idx<navItems.length)navItems[idx].classList.add('active');
   currentPage=name;
   if(name==='history')renderHistory();
-  if(name==='users')loadUsers();
+  if(name==='wireframe'){wfRenderTypeButtons();wfSetupGrid()}
   haptic(5);
 }
 function showUsersPage(){
@@ -2859,6 +2894,222 @@ function viewNodeOutput(nodeId){
   var cached=nodeOutputCache[nodeId];
   if(cached){showOutput(cached)}
   else{showToast('No output cached for this node')}
+}
+
+// ===== WIREFRAME BUILDER =====
+var WF_TYPES=[
+  {key:'header',label:'Header',color:'#5eead4'},
+  {key:'nav',label:'Navbar',color:'#7dd3fc'},
+  {key:'hero',label:'Hero Section',color:'#c4b5fd'},
+  {key:'sidebar',label:'Sidebar',color:'#fca5a5'},
+  {key:'content',label:'Main Content',color:'#fde68a'},
+  {key:'card',label:'Card',color:'#f0b86e'},
+  {key:'image',label:'Image',color:'#a7f3d0'},
+  {key:'form',label:'Form',color:'#f9a8d4'},
+  {key:'button',label:'Button / CTA',color:'#fdba74'},
+  {key:'text',label:'Text Block',color:'#cbd5e1'},
+  {key:'footer',label:'Footer',color:'#94a3b8'},
+  {key:'custom',label:'Custom',color:'#e2e8f0'}
+];
+var wfCols=12,wfRows=10,wfBlocks=[],wfSelectedType='header',wfSelectedBlockId=null,wfIdCounter=1;
+var wfDragging=false,wfDragStart=null,wfPreviewEl=null;
+
+function wfTypeInfo(key){return WF_TYPES.find(function(t){return t.key===key})||WF_TYPES[WF_TYPES.length-1]}
+
+function wfRenderTypeButtons(){
+  var el=document.getElementById('wfBlockTypes');if(!el)return;
+  el.innerHTML='';
+  WF_TYPES.forEach(function(t){
+    var btn=document.createElement('div');
+    btn.style.cssText='display:inline-flex;align-items:center;gap:4px;background:var(--input-bg);border:1px solid '+(t.key===wfSelectedType?'var(--accent)':'var(--border)')+';border-radius:8px;padding:6px 10px;font-size:11px;cursor:pointer;color:var(--text)';
+    btn.innerHTML='<span style="width:10px;height:10px;border-radius:3px;background:'+t.color+';flex-shrink:0"></span>'+t.label;
+    btn.onclick=function(){wfSelectedType=t.key;wfRenderTypeButtons()};
+    el.appendChild(btn);
+  });
+}
+
+function wfSetupGrid(){
+  var grid=document.getElementById('wfGrid');if(!grid)return;
+  grid.style.gridTemplateColumns='repeat('+wfCols+',minmax(30px,1fr))';
+  grid.style.gridTemplateRows='repeat('+wfRows+',28px)';
+  grid.innerHTML='';
+  for(var r=1;r<=wfRows;r++){
+    for(var c=1;c<=wfCols;c++){
+      var cell=document.createElement('div');
+      cell.style.cssText='border:1px solid transparent';
+      cell.dataset.c=c;cell.dataset.r=r;
+      cell.style.gridColumn=c;cell.style.gridRow=r;
+      cell.addEventListener('mousedown',wfOnCellDown);
+      cell.addEventListener('touchstart',wfOnTouchStart,{passive:false});
+      grid.appendChild(cell);
+    }
+  }
+  wfRenderBlocks();
+}
+
+function wfOnCellDown(e){
+  if(e.button!==0)return;
+  wfDragging=true;
+  wfDragStart={c:+e.currentTarget.dataset.c,r:+e.currentTarget.dataset.r};
+  wfPreviewEl=document.createElement('div');
+  wfPreviewEl.style.cssText='background:rgba(99,102,241,.15);border:1.5px dashed var(--accent);border-radius:6px;pointer-events:none';
+  wfPreviewEl.style.gridColumn=wfDragStart.c+'/'+(wfDragStart.c+1);
+  wfPreviewEl.style.gridRow=wfDragStart.r+'/'+(wfDragStart.r+1);
+  document.getElementById('wfGrid').appendChild(wfPreviewEl);
+  document.addEventListener('mousemove',wfOnCellMove);
+  document.addEventListener('mouseup',wfOnCellUp);
+}
+
+function wfOnTouchStart(e){
+  e.preventDefault();
+  var touch=e.touches[0];
+  var target=document.elementFromPoint(touch.clientX,touch.clientY);
+  if(!target||!target.dataset.c)return;
+  wfDragging=true;
+  wfDragStart={c:+target.dataset.c,r:+target.dataset.r};
+  wfPreviewEl=document.createElement('div');
+  wfPreviewEl.style.cssText='background:rgba(99,102,241,.15);border:1.5px dashed var(--accent);border-radius:6px;pointer-events:none';
+  wfPreviewEl.style.gridColumn=wfDragStart.c+'/'+(wfDragStart.c+1);
+  wfPreviewEl.style.gridRow=wfDragStart.r+'/'+(wfDragStart.r+1);
+  document.getElementById('wfGrid').appendChild(wfPreviewEl);
+  document.addEventListener('touchmove',wfOnTouchMove,{passive:false});
+  document.addEventListener('touchend',wfOnTouchEnd);
+}
+
+function wfOnCellMove(e){
+  if(!wfDragging)return;
+  var target=document.elementFromPoint(e.clientX,e.clientY);
+  if(!target||!target.dataset.c)return;
+  var c=+target.dataset.c,r=+target.dataset.r;
+  var c1=Math.min(wfDragStart.c,c),c2=Math.max(wfDragStart.c,c);
+  var r1=Math.min(wfDragStart.r,r),r2=Math.max(wfDragStart.r,r);
+  wfPreviewEl.style.gridColumn=c1+'/'+(c2+1);
+  wfPreviewEl.style.gridRow=r1+'/'+(r2+1);
+  wfPreviewEl.dataset.c1=c1;wfPreviewEl.dataset.c2=c2;
+  wfPreviewEl.dataset.r1=r1;wfPreviewEl.dataset.r2=r2;
+}
+
+function wfOnTouchMove(e){
+  e.preventDefault();
+  if(!wfDragging)return;
+  var touch=e.touches[0];
+  var target=document.elementFromPoint(touch.clientX,touch.clientY);
+  if(!target||!target.dataset.c)return;
+  var c=+target.dataset.c,r=+target.dataset.r;
+  var c1=Math.min(wfDragStart.c,c),c2=Math.max(wfDragStart.c,c);
+  var r1=Math.min(wfDragStart.r,r),r2=Math.max(wfDragStart.r,r);
+  wfPreviewEl.style.gridColumn=c1+'/'+(c2+1);
+  wfPreviewEl.style.gridRow=r1+'/'+(r2+1);
+  wfPreviewEl.dataset.c1=c1;wfPreviewEl.dataset.c2=c2;
+  wfPreviewEl.dataset.r1=r1;wfPreviewEl.dataset.r2=r2;
+}
+
+function wfOnCellUp(){
+  if(!wfDragging)return;
+  wfDragging=false;
+  document.removeEventListener('mousemove',wfOnCellMove);
+  document.removeEventListener('mouseup',wfOnCellUp);
+  document.removeEventListener('touchmove',wfOnTouchMove);
+  document.removeEventListener('touchend',wfOnTouchEnd);
+  if(wfPreviewEl){
+    var c1=+(wfPreviewEl.dataset.c1||wfDragStart.c);
+    var c2=+(wfPreviewEl.dataset.c2||wfDragStart.c);
+    var r1=+(wfPreviewEl.dataset.r1||wfDragStart.r);
+    var r2=+(wfPreviewEl.dataset.r2||wfDragStart.r);
+    wfPreviewEl.remove();wfPreviewEl=null;
+    var info=wfTypeInfo(wfSelectedType);
+    wfBlocks.push({id:wfIdCounter++,type:wfSelectedType,label:info.label,c1:c1,c2:c2,r1:r1,r2:r2});
+    wfRenderBlocks();
+  }
+}
+
+function wfOnTouchEnd(){wfOnCellUp()}
+
+function wfRenderBlocks(){
+  var grid=document.getElementById('wfGrid');if(!grid)return;
+  grid.querySelectorAll('.wf-block').forEach(function(el){el.remove()});
+  wfBlocks.forEach(function(b){
+    var info=wfTypeInfo(b.type);
+    var el=document.createElement('div');
+    el.className='wf-block';
+    el.style.cssText='position:relative;border-radius:6px;padding:6px 8px;font-size:10px;display:flex;flex-direction:column;justify-content:center;cursor:pointer;border:1.5px solid '+info.color+';overflow:hidden;background:'+info.color+'33;color:#fff';
+    el.style.gridColumn=b.c1+'/'+(b.c2+1);
+    el.style.gridRow=b.r1+'/'+(b.r2+1);
+    el.innerHTML='<div style="position:absolute;top:2px;right:2px;width:16px;height:16px;background:rgba(0,0,0,.35);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:10px;cursor:pointer" onclick="event.stopPropagation();wfDeleteBlock('+b.id+')">✕</div><div style="font-size:9px;color:'+info.color+';text-transform:uppercase;letter-spacing:.5px">'+info.label+'</div><div style="font-weight:600;font-size:11px">'+b.label+'</div>';
+    el.onclick=function(){wfSelectedBlockId=b.id;wfRenderBlocks();wfRenderList()};
+    grid.appendChild(el);
+  });
+  wfRenderList();
+}
+
+function wfRenderList(){}
+
+function wfDeleteBlock(id){
+  wfBlocks=wfBlocks.filter(function(b){return b.id!==id});
+  if(wfSelectedBlockId===id)wfSelectedBlockId=null;
+  wfRenderBlocks();
+}
+
+function wfApplyGrid(){
+  wfCols=Math.max(2,Math.min(24,+document.getElementById('wfCols').value||12));
+  wfRows=Math.max(2,Math.min(30,+document.getElementById('wfRows').value||10));
+  wfBlocks=[];wfSelectedBlockId=null;wfSetupGrid();
+}
+
+function wfClearAll(){wfBlocks=[];wfSelectedBlockId=null;wfRenderBlocks()}
+
+function wfLoadSample(){
+  wfBlocks=[
+    {id:wfIdCounter++,type:'header',label:'Header',c1:1,c2:wfCols,r1:1,r2:1},
+    {id:wfIdCounter++,type:'hero',label:'Hero Section',c1:1,c2:wfCols,r1:2,r2:3},
+    {id:wfIdCounter++,type:'sidebar',label:'Sidebar',c1:1,c2:3,r1:4,r2:9},
+    {id:wfIdCounter++,type:'card',label:'Card 1',c1:4,c2:6,r1:4,r2:5},
+    {id:wfIdCounter++,type:'card',label:'Card 2',c1:7,c2:9,r1:4,r2:5},
+    {id:wfIdCounter++,type:'card',label:'Card 3',c1:10,c2:12,r1:4,r2:5},
+    {id:wfIdCounter++,type:'content',label:'Main Content',c1:4,c2:12,r1:6,r2:9},
+    {id:wfIdCounter++,type:'footer',label:'Footer',c1:1,c2:wfCols,r1:10,r2:10}
+  ];
+  wfRenderBlocks();
+}
+
+function wfGenPrompt(){
+  if(wfBlocks.length===0){document.getElementById('wfPromptOut').value='กรุณาวาง block บนกริดก่อน';return}
+  var sorted=[].concat(wfBlocks).sort(function(a,b){return a.r1-b.r1||a.c1-b.c1});
+  var lines=[];
+  lines.push('สร้างหน้าเว็บ HTML+CSS (CSS Grid) ตาม wireframe:');
+  lines.push('');
+  lines.push('Grid: '+wfCols+' คอลัมน์ x '+wfRows+' แถว');
+  lines.push('');
+  sorted.forEach(function(b,i){
+    var info=wfTypeInfo(b.type);
+    var cSpan=b.c2-b.c1+1;
+    var rSpan=b.r2-b.r1+1;
+    lines.push((i+1)+'. ['+info.label+'] "'+b.label+'" — col '+b.c1+'-'+b.c2+' ('+cSpan+' cols), row '+b.r1+'-'+b.r2+' ('+rSpan+' rows)');
+  });
+  lines.push('');
+  lines.push('ข้อกำหนด:');
+  lines.push('- ใช้ CSS Grid ให้ตรงตำแหน่ง');
+  lines.push('- Responsive: มือถือปรับแนวตั้ง');
+  lines.push('- ใส่ placeholder text/รูป');
+  lines.push('- ไฟล์เดียว HTML+CSS พร้อมใช้');
+  document.getElementById('wfPromptOut').value=lines.join('\n');
+  showToast('สร้าง Prompt แล้ว ✅');
+}
+
+function wfCopyPrompt(){
+  var ta=document.getElementById('wfPromptOut');
+  if(!ta||!ta.value.trim()){showToast('ยังไม่มี Prompt');return}
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(ta.value).then(function(){showToast('คัดลอกแล้ว 📋')})}
+  else{ta.select();document.execCommand('copy');showToast('คัดลอกแล้ว 📋')}
+}
+
+function wfSendToFlow(){
+  var prompt=document.getElementById('wfPromptOut');
+  if(!prompt||!prompt.value.trim()){showToast('สร้าง Prompt ก่อน');return}
+  localStorage.setItem('fb_wf_prompt',prompt.value);
+  showPage('canvas');
+  showToast('Prompt พร้อมใช้ใน Start node ✅');
+  haptic(20);
 }
 
 // ===== KEYBOARD =====
