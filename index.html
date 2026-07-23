@@ -757,6 +757,7 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 <button class="modal-btn secondary" onclick="downloadOutputJSON()" style="flex:1">📄 .json</button>
 <button class="modal-btn secondary" onclick="downloadOutputCSV()" style="flex:1">📊 .csv</button>
 <button class="modal-btn secondary" onclick="downloadOutputHTML()" style="flex:1">🌐 .html</button>
+<button class="modal-btn secondary" onclick="openOutputNewTab()" style="flex:1">🔗 เปิดเว็บ</button>
 <button class="modal-btn secondary" onclick="copyOutput()" style="flex:2;font-size:14px;font-weight:700;padding:12px">📋 Copy ผลลัพธ์</button>
 <button class="modal-btn secondary" onclick="showOutput(currentOutputContent)" style="flex:1">🔄 ดูซ้ำ</button>
 <button class="modal-btn secondary" onclick="closeOutput()" style="flex:1">ปิด</button>
@@ -1273,7 +1274,7 @@ function getDefaultConfig(type){
     case'verify':return{checkType:'auto',expectedFormat:''};
     case'retry':return{maxRetries:3,retryDelay:1000,backoff:'exponential'};
     case'webhook':return{method:'POST',path:'/webhook',headers:'{}'};
-    case'qualitygate':return{checkNotEmpty:true,minLength:10,maxLength:10000,checkFormat:'',checkLanguage:''};
+    case'qualitygate':return{checkNotEmpty:true,minLength:10,maxLength:50000,checkFormat:'',checkLanguage:''};
     case'transform':return{operation:'trim',pattern:'',replaceWith:'',caseMode:'lowercase'};
     case'delay':return{ms:1000};
     case'loop':return{maxIterations:3,exitCondition:''};
@@ -2715,6 +2716,20 @@ function showOutput(content){
   modal.classList.add('open');
 }
 function closeOutput(){document.getElementById('outputModal').classList.remove('open')}
+function openOutputNewTab(){
+  var content=currentOutputContent||'';
+  var hasHTML=/<html|<head|<body|<div|<style|<script/i.test(content);
+  if(hasHTML){
+    var blob=new Blob([content],{type:'text/html'});
+    var url=URL.createObjectURL(blob);
+    window.open(url,'_blank');
+  }else{
+    var blob=new Blob(['<pre style="padding:20px;font-family:monospace;white-space:pre-wrap">'+content.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</pre>'],{type:'text/html'});
+    var url=URL.createObjectURL(blob);
+    window.open(url,'_blank');
+  }
+  haptic(20);
+}
 function setOutputViewMode(mode){
   outputViewMode=mode;
   document.querySelectorAll('.view-mode-btn').forEach(function(b){
