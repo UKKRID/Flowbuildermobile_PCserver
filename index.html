@@ -1507,8 +1507,7 @@ function updateZoom(){
 }
 function clearCanvas(){
   nodes=[];conns=[];nodeEls={};nid=0;
-  document.getElementById('canvas').innerHTML='';
-  document.getElementById('connSvg').innerHTML='';
+  document.getElementById('canvas').innerHTML='<svg class="conn" id="connSvg" style="position:absolute;top:0;left:0;width:2000px;height:2000px;pointer-events:none;z-index:5"></svg>';
   saveToStorage();addLog('info','Canvas cleared');haptic(20);
 }
 
