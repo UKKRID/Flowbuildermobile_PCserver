@@ -8,6 +8,9 @@ android/build/
 node_modules/
 package-lock.json
 
+# User data
+data/
+
 # OS
 .DS_Store
 *.log
