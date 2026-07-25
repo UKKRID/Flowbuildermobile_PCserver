@@ -3,6 +3,7 @@ const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { runWorkflowServerSide } = require('./engine');
 
 const PORT = 8890;
 const HTTPS_PORT = 8443;
@@ -477,6 +478,80 @@ async function handleRequest(req, res) {
         const flows = listSharedFlows();
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ flows }));
+        return;
+    }
+
+    // ===== WEBHOOK ENDPOINT =====
+    if (req.url.startsWith('/webhook/') && req.method === 'POST') {
+        const workflowId = req.url.split('/webhook/')[1].split('?')[0];
+        const webhookKey = process.env.WEBHOOK_API_KEY || '';
+        const providedKey = req.headers['x-api-key'] || '';
+        
+        if (!webhookKey || providedKey !== webhookKey) {
+            auditLog('WEBHOOK_AUTH_FAILED', clientIP, { workflowId });
+            res.writeHead(401, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'Invalid or missing X-API-Key header' }));
+            return;
+        }
+
+        try {
+            const body = JSON.parse(await readBody(req));
+            const executionId = Date.now().toString(36) + Math.random().toString(36).substr(2, 5);
+            
+            auditLog('WEBHOOK_TRIGGERED', clientIP, { workflowId, executionId });
+            
+            // Execute workflow server-side
+            const startTime = Date.now();
+            let result;
+            try {
+                result = await runWorkflowServerSide(workflowId, body);
+            } catch (execErr) {
+                result = {
+                    status: 'error',
+                    output: null,
+                    error: execErr.message,
+                    duration_ms: Date.now() - startTime,
+                    executionLog: []
+                };
+            }
+            
+            const duration = Date.now() - startTime;
+            
+            // Log execution to executions.jsonl
+            const execLog = {
+                timestamp: new Date().toISOString(),
+                workflowId: workflowId,
+                trigger: 'webhook',
+                input: body,
+                output: result.output || null,
+                duration_ms: duration,
+                status: result.status || 'error',
+                execution_id: executionId,
+                source_ip: clientIP,
+                error: result.error || null
+            };
+            
+            try {
+                const logPath = path.join(DATA_DIR, 'executions.jsonl');
+                fs.appendFileSync(logPath, JSON.stringify(execLog) + '\n');
+            } catch (e) { /* ignore log errors */ }
+            
+            // Return result
+            res.writeHead(result.status === 'success' ? 200 : 500, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({
+                status: result.status,
+                execution_id: executionId,
+                output: result.output,
+                duration_ms: duration,
+                error: result.error || null,
+                steps: result.executionLog ? result.executionLog.length : 0
+            }));
+            
+        } catch (err) {
+            auditLog('WEBHOOK_ERROR', clientIP, { workflowId, error: err.message });
+            res.writeHead(500, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'Webhook processing failed: ' + err.message }));
+        }
         return;
     }
 
@@ -961,6 +1036,110 @@ async function handleRequest(req, res) {
             res.writeHead(200, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ message: 'Flow unshared' }));
         } catch { res.writeHead(500, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'Unshare failed' })); }
+        return;
+    }
+
+    // ===== EXECUTION HISTORY =====
+    if (req.url === '/api/executions' && req.method === 'POST') {
+        try {
+            const body = JSON.parse(await readBody(req));
+            const execLog = {
+                timestamp: new Date().toISOString(),
+                workflowId: body.workflowId || 'local',
+                trigger: body.trigger || 'manual',
+                input: body.input || null,
+                output: body.output || null,
+                duration_ms: body.duration_ms || 0,
+                status: body.status || 'success',
+                execution_id: body.execution_id || Date.now().toString(36)
+            };
+            const logPath = path.join(DATA_DIR, 'executions.jsonl');
+            fs.appendFileSync(logPath, JSON.stringify(execLog) + '\n');
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ ok: true }));
+        } catch { res.writeHead(500, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'Log failed' })); }
+        return;
+    }
+
+    if (req.url === '/api/executions' && req.method === 'GET') {
+        try {
+            const logPath = path.join(DATA_DIR, 'executions.jsonl');
+            if (!fs.existsSync(logPath)) {
+                res.writeHead(200, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ executions: [] }));
+                return;
+            }
+            const lines = fs.readFileSync(logPath, 'utf8').trim().split('\n').filter(Boolean);
+            const executions = lines.map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean).slice(-100).reverse();
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ executions }));
+        } catch { res.writeHead(500, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'Read failed' })); }
+        return;
+    }
+
+    // ===== EXECUTE SINGLE NODE =====
+    if (req.url.startsWith('/api/execute-node/') && req.method === 'POST') {
+        try {
+            const nodeId = parseInt(req.url.split('/api/execute-node/')[1].split('?')[0]);
+            const body = JSON.parse(await readBody(req));
+            const workflowId = body.workflowId;
+            const input = body.input || '';
+            
+            if (!workflowId) {
+                res.writeHead(400, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ error: 'workflowId required' }));
+                return;
+            }
+            
+            const flowPath = path.join(DATA_DIR, 'flows', workflowId + '.json');
+            if (!fs.existsSync(flowPath)) {
+                res.writeHead(404, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ error: 'Workflow not found' }));
+                return;
+            }
+            
+            const flowData = JSON.parse(fs.readFileSync(flowPath, 'utf8'));
+            const node = (flowData.nodes || []).find(n => n.id === nodeId);
+            if (!node) {
+                res.writeHead(404, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ error: 'Node not found' }));
+                return;
+            }
+            
+            const { executeNodeServerSide } = require('./engine');
+            const ctx = { input, response: '', data: null, error: null };
+            const startTime = Date.now();
+            
+            const result = await executeNodeServerSide(node, ctx);
+            const duration = Date.now() - startTime;
+            
+            // Log execution
+            const execLog = {
+                timestamp: new Date().toISOString(),
+                workflowId: workflowId,
+                trigger: 'step',
+                input: input,
+                output: ctx.response || null,
+                duration_ms: duration,
+                status: 'success',
+                node_id: nodeId,
+                node_type: node.type
+            };
+            try {
+                const logPath = path.join(DATA_DIR, 'executions.jsonl');
+                fs.appendFileSync(logPath, JSON.stringify(execLog) + '\n');
+            } catch (e) {}
+            
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({
+                output: ctx.response || '',
+                duration_ms: duration,
+                status: 'success'
+            }));
+        } catch (err) {
+            res.writeHead(500, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: err.message, status: 'error' }));
+        }
         return;
     }
 

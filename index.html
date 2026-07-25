@@ -158,6 +158,9 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 .node-port{width:26px;height:26px;background:var(--accent);border:3px solid var(--bg);border-radius:50%;position:absolute;cursor:pointer;z-index:20;transition:all .2s cubic-bezier(.4,0,.2,1);touch-action:none;box-shadow:0 0 8px rgba(99,102,241,.3)}
 .node-port.in{top:-13px;left:50%;transform:translateX(-50%)}
 .node-port.out{bottom:-13px;left:50%;transform:translateX(-50%)}
+.node-port.out.if-true{background:#22c55e;box-shadow:0 0 10px rgba(34,197,94,.4)}
+.node-port.out.if-false{background:#ef4444;box-shadow:0 0 10px rgba(239,68,68,.4)}
+.node-port.out.switch-default{background:#94a3b8;box-shadow:0 0 8px rgba(148,163,184,.4)}
 .node-port:hover,.node-port:active{transform:translateX(-50%) scale(1.4);background:var(--success);box-shadow:0 0 16px rgba(52,211,153,.5)}
 .node-port.connecting{animation:spin .6s infinite;background:var(--warning);box-shadow:0 0 20px rgba(251,191,36,.5)}
 .node-port.connected{background:var(--success);box-shadow:0 0 10px rgba(52,211,153,.4)}
@@ -477,6 +480,8 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 <div class="node-card" onclick="addNode('search')"><div class="icon">🔍</div><div class="name">Search</div><div class="desc">Wikipedia/Web</div><div style="font-size:8px;color:#667eea;margin-top:2px">🌐 API</div></div>
 <div class="node-card" onclick="addNode('process')"><div class="icon">⚙️</div><div class="name">Process</div><div class="desc">Transform text</div><div style="font-size:8px;color:var(--success);margin-top:2px">Local</div></div>
 <div class="node-card" onclick="addNode('decision')"><div class="icon">🔀</div><div class="name">Decision</div><div class="desc">If/Else branch</div><div style="font-size:8px;color:var(--success);margin-top:2px">Local</div></div>
+<div class="node-card" onclick="addNode('if')"><div class="icon">❓</div><div class="name">If</div><div class="desc">Expression branch</div><div style="font-size:8px;color:#eab308;margin-top:2px">Local</div></div>
+<div class="node-card" onclick="addNode('switch')"><div class="icon">🔂</div><div class="name">Switch</div><div class="desc">Multi-way branch</div><div style="font-size:8px;color:#f97316;margin-top:2px">Local</div></div>
 <div class="node-card" onclick="addNode('data')"><div class="icon">📊</div><div class="name">Data</div><div class="desc">Store/Load</div><div style="font-size:8px;color:var(--success);margin-top:2px">Local Storage</div></div>
 <div class="node-card" style="border-color:#fc8181" onclick="addNode('database')"><div class="icon">🗄️</div><div class="name">HTTP API</div><div class="desc">REST calls</div><div style="font-size:8px;color:#fc8181;margin-top:2px">🌐 External API</div></div>
 <div class="node-card" onclick="addNode('imagegen')"><div class="icon">🖼️</div><div class="name">Image Gen</div><div class="desc">DALL-E/SD</div><div style="font-size:8px;color:#667eea;margin-top:2px">☁️ AI API</div></div>
@@ -792,7 +797,7 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 // ===== STATE =====
 var isConnected=false,serverUrl='',selectedModel='';
 var nodes=[],conns=[],nodeEls={},nid=0,zoom=1,logOpen=false,currentPage='templates';
-var connectingFrom=null,editingNodeId=null,isDark=true;
+var connectingFrom=null,connectingPort='',editingNodeId=null,isDark=true;
 var authToken=localStorage.getItem('fb_auth_token')||'';
 var executionHistory=[],currentExecution=null;
 var executionPath=[],nodeExecutionCount={};
@@ -1062,6 +1067,20 @@ var NODE_META={
     details:'Execute downstream nodes multiple times',
     service:'Local (no API)',
     configHint:'Set max iterations and exit condition'
+  },
+  if:{
+    icon:'❓',color:'#eab308',label:'If',
+    desc:'Expression-based branch',
+    details:'Evaluate an expression and route to TRUE or FALSE branch',
+    service:'Local (no API)',
+    configHint:'Write condition: input.value > 10, input.status === "done"'
+  },
+  switch:{
+    icon:'🔂',color:'#f97316',label:'Switch',
+    desc:'Multi-way branch',
+    details:'Evaluate multiple conditions in order, first match wins',
+    service:'Local (no API)',
+    configHint:'Add conditions with output labels'
   }
 };
 
@@ -1278,6 +1297,8 @@ function getDefaultConfig(type){
     case'transform':return{operation:'trim',pattern:'',replaceWith:'',caseMode:'lowercase'};
     case'delay':return{ms:1000};
     case'loop':return{maxIterations:3,exitCondition:''};
+    case'if':return{condition:'input.value > 10',trueLabel:'TRUE',falseLabel:'FALSE'};
+    case'switch':return{cases:[{condition:'input.value === "a"',outputLabel:'Case A'},{condition:'input.value === "b"',outputLabel:'Case B'}],defaultLabel:'Default'};
     default:return{};
   }
 }
@@ -1304,6 +1325,10 @@ function drawNode(n){
     if(n.config.url)configInfo+=' • '+n.config.url.substring(0,20);
   }else if(n.type==='decision'&&n.config){
     configInfo=(n.config.operator||'contains')+' '+(n.config.value||'');
+  }else if(n.type==='if'&&n.config){
+    configInfo=(n.config.condition||'').substring(0,30);
+  }else if(n.type==='switch'&&n.config){
+    configInfo=(n.config.cases?n.config.cases.length:0)+' cases';
   }else if(n.type==='process'&&n.config){
     configInfo=n.config.operation||'uppercase';
   }else if(n.type==='search'&&n.config){
@@ -1315,14 +1340,46 @@ function drawNode(n){
     viewBtn='<div class="node-view-btn" onclick="event.stopPropagation();viewNodeOutput('+n.id+')" style="margin:4px 0 2px;background:var(--accent);color:white;border:none;border-radius:6px;padding:3px 8px;font-size:10px;cursor:pointer;width:100%;text-align:center">👁️ ดูซ้ำ</div>';
   }
 
+  // Multi-port output for if/switch nodes
+  var outPortsHtml='';
+  if(n.type==='if'){
+    outPortsHtml='<div class="node-port out if-true" data-nid="'+n.id+'" data-dir="out" data-port="true" style="background:#22c55e;box-shadow:0 0 10px rgba(34,197,94,.4)"></div>'+
+      '<div class="node-port out if-false" data-nid="'+n.id+'" data-dir="out" data-port="false" style="background:#ef4444;box-shadow:0 0 10px rgba(239,68,68,.4);left:calc(50% + 20px)"></div>'+
+      '<div style="position:absolute;bottom:-28px;left:0;right:0;display:flex;justify-content:space-around;font-size:8px;font-weight:700;pointer-events:none"><span style="color:#22c55e">'+escHtml(c.trueLabel||'TRUE')+'</span><span style="color:#ef4444">'+escHtml(c.falseLabel||'FALSE')+'</span></div>';
+  }else if(n.type==='switch'){
+    var switchCases=c.cases||[];
+    var portsCount=switchCases.length+1;
+    var portWidth=100/portsCount;
+    outPortsHtml='<div class="node-port out switch-default" data-nid="'+n.id+'" data-dir="out" data-port="default" style="background:#94a3b8;box-shadow:0 0 8px rgba(148,163,184,.4);left:calc(50% + '+(switchCases.length%2===0?0:20)+'px)"></div>';
+    for(var pi=0;pi<switchCases.length;pi++){
+      var hue=(pi*60)%360;
+      outPortsHtml+='<div class="node-port out switch-case" data-nid="'+n.id+'" data-dir="out" data-port="'+pi+'" style="background:hsl('+hue+',70%,50%);box-shadow:0 0 8px hsla('+hue+',70%,50%,.4);left:calc(50% - '+(switchCases.length*10)+'px + '+pi*20+'px)"></div>';
+    }
+    outPortsHtml+='<div style="position:absolute;bottom:-28px;left:0;right:0;display:flex;justify-content:space-around;font-size:8px;font-weight:700;pointer-events:none;flex-wrap:wrap">';
+    for(var pi2=0;pi2<switchCases.length;pi2++){
+      var hue2=(pi2*60)%360;
+      outPortsHtml+='<span style="color:hsl('+hue2+',70%,50%);margin:0 2px">'+escHtml(switchCases[pi2].outputLabel||'Case'+pi2)+'</span>';
+    }
+    outPortsHtml+='<span style="color:#94a3b8;margin:0 2px">'+escHtml(c.defaultLabel||'Default')+'</span></div>';
+  }else{
+    outPortsHtml='<div class="node-port out" data-nid="'+n.id+'" data-dir="out"></div>';
+  }
+
+  // Run Step button for all nodes except start/end
+  var runStepBtn='';
+  if(n.type!=='start'&&n.type!=='end'){
+    runStepBtn='<div class="node-run-step" onclick="event.stopPropagation();runSingleStep('+n.id+')" style="margin:4px 0 2px;background:linear-gradient(135deg,#22c55e,#16a34a);color:white;border:none;border-radius:6px;padding:3px 8px;font-size:10px;cursor:pointer;width:100%;text-align:center;font-weight:600">▶ Run Step</div>';
+  }
+
   el.innerHTML=
     '<div class="node-port in" data-nid="'+n.id+'" data-dir="in"></div>'+
     '<div class="node-head"><span class="node-icon">'+m.icon+'</span><span class="node-title">'+n.title+'</span></div>'+
     '<div class="node-desc">'+n.desc+'</div>'+
     (configInfo?'<div class="node-config">'+configInfo+'</div>':'')+
+    runStepBtn+
     viewBtn+
     '<div class="node-service">'+serviceInfo+'</div>'+
-    '<div class="node-port out" data-nid="'+n.id+'" data-dir="out"></div>';
+    outPortsHtml;
 
   // DRAG STATE
   var dragging=false;
@@ -1330,15 +1387,18 @@ function drawNode(n){
 
   // PORT CLICK - for connection
   var inPort=el.querySelector('.node-port.in');
-  var outPort=el.querySelector('.node-port.out');
+  var outPorts=el.querySelectorAll('.node-port.out');
 
   inPort.addEventListener('click',function(e){
     e.stopPropagation();
     handlePortClick(n.id,'in');
   });
-  outPort.addEventListener('click',function(e){
-    e.stopPropagation();
-    handlePortClick(n.id,'out');
+  outPorts.forEach(function(op){
+    op.addEventListener('click',function(e){
+      e.stopPropagation();
+      var portLabel=op.getAttribute('data-port')||'';
+      handlePortClick(n.id,'out',portLabel);
+    });
   });
 
   // TOUCH DRAG
@@ -1416,15 +1476,16 @@ function drawNode(n){
   document.getElementById('canvas').appendChild(el);
   nodeEls[n.id]=el;
 }
-function handlePortClick(nid2,dir){
+function handlePortClick(nid2,dir,portLabel){
   haptic(10);
 
   if(dir==='out'){
     connectingFrom=nid2;
+    connectingPort=portLabel||'';
     showToast('👆 Tap input port to connect');
-    var outPort=document.querySelector('.node-port.out[data-nid="'+nid2+'"]');
-    if(outPort)outPort.classList.add('connecting');
-    addLog('info','Connect mode from #'+nid2);
+    var outPorts=document.querySelectorAll('.node-port.out[data-nid="'+nid2+'"]');
+    outPorts.forEach(function(p){p.classList.add('connecting')});
+    addLog('info','Connect mode from #'+nid2+(portLabel?' ('+portLabel+')':''));
   }else if(dir==='in'){
     if(connectingFrom!==null&&connectingFrom!==nid2){
       connectNodes(connectingFrom,nid2);
@@ -1438,7 +1499,7 @@ function handlePortClick(nid2,dir){
       showToast('👆 Tap output port first');
     }
     document.querySelectorAll('.node-port.connecting').forEach(function(p){p.classList.remove('connecting')});
-    connectingFrom=null;
+    connectingFrom=null;connectingPort='';
   }
 }
 
@@ -1455,22 +1516,52 @@ function connectNodes(fromId,toId){
   if(conns.find(function(c){return c.from===fromId&&c.to===toId}))return;
   conns.push({from:fromId,to:toId});rebuildConns();
 }
+function getPortPosition(nodeId,portType,portIndex){
+  var n=nodes.find(function(x){return x.id===nodeId});
+  var el=nodeEls[nodeId];
+  if(!n||!el)return{x:0,y:0};
+  var w=el.offsetWidth||120,h=el.offsetHeight||60;
+  if(portType==='in')return{x:n.x+w/2,y:n.y-13};
+  var portEl=el.querySelector('.node-port.out[data-port="'+portIndex+'"]');
+  if(!portEl)portEl=el.querySelector('.node-port.out');
+  if(portEl){
+    var left=portEl.style.left;
+    var portW=portEl.offsetWidth||26;
+    if(left&&left.indexOf('calc')!==-1){
+      var match=left.match(/calc\(50%\s*([+-])\s*(\d+)px\)/);
+      if(match){
+        var offset=match[1]==='+'?Number(match[2]):-Number(match[2]);
+        return{x:n.x+w/2+offset,y:n.y+h+13};
+      }
+    }
+    if(left&&left.indexOf('%')!==-1){
+      var pct=parseFloat(left)/100;
+      return{x:n.x+w*pct,y:n.y+h+13};
+    }
+    return{x:n.x+w/2,y:n.y+h+13};
+  }
+  return{x:n.x+w/2,y:n.y+h+13};
+}
 function rebuildConns(){
   var svg=document.getElementById('connSvg');svg.innerHTML='';
   conns.forEach(function(c){
     var fn=nodes.find(function(n){return n.id===c.from});
     var tn=nodes.find(function(n){return n.id===c.to});
     if(!fn||!tn)return;
-    var el1=nodeEls[fn.id],el2=nodeEls[tn.id];
-    var fw=el1?el1.offsetWidth:120,fh=el1?el1.offsetHeight:60;
-    var tw=el2?el2.offsetWidth:120;
-    // Output port is 12px below bottom, Input port is 12px above top
-    var fx=fn.x+fw/2,fy=fn.y+fh+12;  // Start from output port (12px below bottom)
-    var tx=tn.x+tw/2,ty=tn.y-12;      // End at input port (12px above top)
+    var fromIdx=conns.filter(function(x){return x.from===c.from}).indexOf(c);
+    var portIndex='true';
+    if(fn.type==='if'){portIndex=fromIdx===0?'true':'false'}
+    else if(fn.type==='switch'){var sc=fn.config&&fn.config.cases?fn.config.cases.length:0;portIndex=fromIdx<sc?String(fromIdx):'default'}
+    else{portIndex=''}
+    var fromPos=getPortPosition(c.from,'out',portIndex);
+    var toPos=getPortPosition(c.to,'in',0);
     var path=document.createElementNS('http://www.w3.org/2000/svg','path');
-    path.setAttribute('d','M'+fx+','+fy+' C'+fx+','+(fy+50)+' '+tx+','+(ty-50)+' '+tx+','+ty);
-    path.setAttribute('stroke','#818cf8');path.setAttribute('stroke-width','2');
-    path.setAttribute('fill','none');path.setAttribute('opacity','0.5');
+    path.setAttribute('d','M'+fromPos.x+','+fromPos.y+' C'+fromPos.x+','+(fromPos.y+50)+' '+toPos.x+','+(toPos.y-50)+' '+toPos.x+','+toPos.y);
+    var strokeColor='#818cf8';
+    if(fn.type==='if'){strokeColor=portIndex==='true'?'#22c55e':'#ef4444'}
+    else if(fn.type==='switch'){var hue=(fromIdx*60)%360;strokeColor='hsl('+hue+',70%,50%)'}
+    path.setAttribute('stroke',strokeColor);path.setAttribute('stroke-width','2');
+    path.setAttribute('fill','none');path.setAttribute('opacity','0.6');
     path.setAttribute('stroke-dasharray','6,4');
     path.style.animation='dashMove 1s linear infinite';
     svg.appendChild(path);
@@ -1565,6 +1656,27 @@ function buildConfigFields(n){
     case'transform':html+=cfgSelect('operation','Operation',c.operation,['trim','uppercase','lowercase','reverse','extract','replace','prefix','suffix','count','split']);html+=cfgInput('pattern','Pattern',c.pattern);html+=cfgInput('replaceWith','Replace With / Suffix',c.replaceWith);break;
     case'delay':html+=cfgInput('ms','Delay (ms)',c.ms,'number');break;
     case'loop':html+=cfgInput('maxIterations','Max Iterations',c.maxIterations,'number');html+=cfgInput('exitCondition','Exit Condition',c.exitCondition);break;
+    case'if':
+      html+='<div class="config-field"><label>Condition Expression</label><textarea id="cfg_condition" placeholder="e.g. input.value > 10, input.status === &quot;done&quot;">'+escHtml(c.condition||'')+'</textarea></div>';
+      html+=cfgInput('trueLabel','TRUE Label',c.trueLabel);html+=cfgInput('falseLabel','FALSE Label',c.falseLabel);
+      html+='<div style="font-size:11px;color:var(--muted);margin-top:8px;padding:8px;background:var(--card);border-radius:8px;border:1px solid var(--border)"><b>Variables:</b> input, ctx, ctx.response, ctx.input<br><b>Operators:</b> ===, !==, >, <, >=, <=, &&, ||, !<br><b>Example:</b> input.value > 10 && input.status === "done"</div>';
+      break;
+    case'switch':
+      html+='<div id="switchCasesEditor">';
+      var cases=c.cases||[];
+      for(var ci=0;ci<cases.length;ci++){
+        html+='<div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px" class="switch-case-item">';
+        html+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><span style="font-size:12px;color:var(--accent);font-weight:700">Case '+(ci+1)+'</span>';
+        html+='<button onclick="removeSwitchCase('+ci+')" style="background:var(--error);color:white;border:none;border-radius:6px;padding:2px 8px;font-size:10px;cursor:pointer">✕</button></div>';
+        html+='<div class="config-field"><label>Condition</label><input class="switch-condition" value="'+escHtml(cases[ci].condition||'')+'" placeholder="input.value === &quot;a&quot;"></div>';
+        html+='<div class="config-field"><label>Output Label</label><input class="switch-label" value="'+escHtml(cases[ci].outputLabel||'')+'" placeholder="Case A"></div>';
+        html+='</div>';
+      }
+      html+='</div>';
+      html+='<button onclick="addSwitchCase()" style="width:100%;background:var(--gradient-accent);color:white;border:none;border-radius:10px;padding:10px;font-size:12px;font-weight:700;cursor:pointer;margin-bottom:8px">+ Add Case</button>';
+      html+=cfgInput('defaultLabel','Default Label',c.defaultLabel);
+      html+='<div style="font-size:11px;color:var(--muted);margin-top:8px;padding:8px;background:var(--card);border-radius:8px;border:1px solid var(--border)"><b>Variables:</b> input, ctx, ctx.response<br><b>Example:</b> input.value === "a"<br>Evaluates in order, first match wins. Last case = default.</div>';
+      break;
   }
   return html;
 }
@@ -1579,6 +1691,19 @@ function cfgSelect(name,label,val,opts){
   opts.forEach(function(o){h+='<option value="'+o+'"'+(val==o?' selected':'')+'>'+o+'</option>'});
   return h+'</select></div>';
 }
+function addSwitchCase(){
+  var n=nodes.find(function(x){return x.id===editingNodeId});
+  if(!n||n.type!=='switch')return;
+  if(!n.config.cases)n.config.cases=[];
+  n.config.cases.push({condition:'',outputLabel:'Case '+(n.config.cases.length+1)});
+  openEditModal(n.id);
+}
+function removeSwitchCase(idx){
+  var n=nodes.find(function(x){return x.id===editingNodeId});
+  if(!n||n.type!=='switch'||!n.config.cases)return;
+  n.config.cases.splice(idx,1);
+  openEditModal(n.id);
+}
 function saveEdit(){
   var n=nodes.find(function(x){return x.id===editingNodeId});
   if(!n)return;
@@ -1590,6 +1715,17 @@ function saveEdit(){
     else if(f.type==='number')n.config[key]=Number(f.value)||0;
     else n.config[key]=f.value;
   });
+  // Save switch cases
+  if(n.type==='switch'){
+    var caseItems=document.querySelectorAll('.switch-case-item');
+    var cases=[];
+    caseItems.forEach(function(item){
+      var cond=item.querySelector('.switch-condition');
+      var label=item.querySelector('.switch-label');
+      if(cond&&label)cases.push({condition:cond.value,outputLabel:label.value});
+    });
+    n.config.cases=cases;
+  }
   var el=nodeEls[n.id];
   if(el){el.querySelector('.node-title').textContent=n.title;el.querySelector('.node-desc').textContent=n.desc}
   closeEdit();addLog('info','Updated node #'+n.id);saveToStorage();haptic(15);
@@ -1714,7 +1850,7 @@ function runFlow(){
   isRunning=true;execStepCount=0;execTotalSteps=nodes.length;
   executionPath=[];nodeExecutionCount={};currentAbortController=new AbortController();
   collectedOutputs=[]; // Reset collected outputs
-  currentExecution={id:Date.now(),startTime:new Date().toISOString(),endTime:null,status:'running',nodes:nodes.map(function(n){return{id:n.id,type:n.type,title:n.title,status:'pending'}}),steps:[],error:null};
+  currentExecution={id:Date.now(),_startMs:Date.now(),startTime:new Date().toISOString(),endTime:null,status:'running',nodes:nodes.map(function(n){return{id:n.id,type:n.type,title:n.title,status:'pending'}}),steps:[],error:null};
   document.getElementById('runBtn').style.display='none';document.getElementById('stopBtn').style.display='';
   document.getElementById('progress').classList.add('active');
   showExecStatus('🚀 Starting...','Preparing flow...',0,execTotalSteps);
@@ -1731,6 +1867,7 @@ function runFlow(){
     currentExecution.inputSummary=(startNode.config.command||context.input||'').substring(0,200);
     currentExecution.nodeOutputs={};for(var k in nodeOutputCache)currentExecution.nodeOutputs[k]=nodeOutputCache[k];
     executionHistory.unshift(currentExecution);if(executionHistory.length>50)executionHistory.pop();saveExecutionHistory();
+    logExecution({workflowId:'local',trigger:'manual',input:context.input,output:context.response,duration_ms:Date.now()-currentExecution._startMs,status:'success'});
     addLog('success','✅ Flow execution complete');
     // Show final output summary
     showFlowSummary(context);
@@ -1746,12 +1883,61 @@ function runFlow(){
     currentExecution.inputSummary=(startNode.config.command||context.input||'').substring(0,200);
     currentExecution.nodeOutputs={};for(var k in nodeOutputCache)currentExecution.nodeOutputs[k]=nodeOutputCache[k];
     executionHistory.unshift(currentExecution);if(executionHistory.length>50)executionHistory.pop();saveExecutionHistory();
+    logExecution({workflowId:'local',trigger:'manual',input:context.input,output:context.response,duration_ms:Date.now()-currentExecution._startMs,status:'error'});
     addLog('error','❌ Flow error: '+err.message);showToast('❌ Error: '+err.message);haptic(100);
   });
 }
 function setRunning(nid2,running){var el=nodeEls[nid2];if(el)el.classList.toggle('running',running)}
 function clearRunningStates(){nodes.forEach(function(n){setRunning(n.id,false)})}
 function getOutgoing(nid2){return conns.filter(function(c){return c.from===nid2}).map(function(c){return c.to})}
+
+// ===== EXECUTION HISTORY LOGGING =====
+function logExecution(data){
+  try{
+    var serverUrl=getServerUrl()||location.origin;
+    fetch(serverUrl+'/api/executions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).catch(function(){});
+  }catch(e){}
+}
+
+// ===== RUN SINGLE STEP =====
+var nodeOutputCache={};
+function runSingleStep(nodeId){
+  var n=nodes.find(function(x){return x.id===nodeId});
+  if(!n)return;
+  haptic(15);
+  var c=n.config||{};
+  var input=c.pinnedInput||'';
+  var inputStr=prompt('Input for '+n.title+':',input);
+  if(inputStr===null)return;
+  var stepCtx={input:inputStr,response:'',data:null,error:null};
+  setRunning(nodeId,true);
+  addLog('info','▶ Running single step: '+n.title);
+  var startTime=Date.now();
+  processNode(n,stepCtx).then(function(result){
+    var duration=Date.now()-startTime;
+    setRunning(nodeId,false);
+    nodeOutputCache[n.id]=stepCtx.response||inputStr;
+    c.pinnedInput=inputStr;
+    saveToStorage();
+    logExecution({workflowId:'local',trigger:'step',input:inputStr,output:stepCtx.response,duration_ms:duration,status:'success'});
+    var outputPanel=document.getElementById('output-'+nodeId);
+    if(outputPanel)outputPanel.remove();
+    var panel=document.createElement('div');
+    panel.id='output-'+nodeId;
+    panel.style.cssText='position:absolute;top:'+(n.y+80)+'px;left:'+n.x+'px;width:200px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px;z-index:50;font-size:11px;box-shadow:var(--shadow-md);animation:slideIn .2s';
+    panel.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><span style="color:var(--success);font-weight:700">✅ Output</span><span style="color:var(--muted)">'+duration+'ms</span><button onclick="this.parentElement.parentElement.remove()" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px">✕</button></div><div style="word-break:break-all;max-height:100px;overflow-y:auto">'+escHtml((stepCtx.response||'').substring(0,500))+'</div>';
+    document.getElementById('canvas').appendChild(panel);
+    setTimeout(function(){if(panel.parentNode)panel.remove()},8000);
+    addLog('success','Step complete: '+n.title+' ('+duration+'ms)');
+    showToast('✅ '+n.title+' done ('+duration+'ms)');
+  }).catch(function(err){
+    var duration=Date.now()-startTime;
+    setRunning(nodeId,false);
+    logExecution({workflowId:'local',trigger:'step',input:inputStr,output:null,duration_ms:duration,status:'error'});
+    addLog('error','Step error: '+n.title+': '+err.message);
+    showToast('❌ '+n.title+': '+err.message);
+  });
+}
 
 function showFlowSummary(context){
   var s='';
@@ -1843,6 +2029,8 @@ function executeNode(nid2,ctx,retryCount){
       updateExecStatus('✅ '+n.title+' done','Result: '+(ctx.response||'').substring(0,100));
       var outIds=getOutgoing(nid2);
       if(n.type==='decision'){var trueIds=outIds.slice(0,1),falseIds=outIds.slice(1),nextIds=result.branch?trueIds:falseIds;addLog('info','Decision → '+(result.branch?'TRUE':'FALSE'));executeChain(nextIds,ctx,0).then(resolve).catch(reject)}
+      else if(n.type==='if'){var trueIds2=outIds.slice(0,1),falseIds2=outIds.slice(1),nextIds2=result.branch?trueIds2:falseIds2;addLog('info','If → '+(result.branch?'TRUE':'FALSE'));executeChain(nextIds2,ctx,0).then(resolve).catch(reject)}
+      else if(n.type==='switch'){var sb=result.switchBranch||0;var nextIds3=outIds.slice(sb,sb+1);if(nextIds3.length===0)nextIds3=outIds.slice(-1);executeChain(nextIds3,ctx,0).then(resolve).catch(reject)}
       else if(n.type==='output'){collectedOutputs.push({title:n.title,content:ctx.response||ctx.input||'No output',timestamp:new Date().toLocaleString('th-TH')});showOutput(ctx.response||ctx.input||'No output');executeChain(outIds,ctx,0).then(resolve).catch(reject)}
       else if(n.type==='end'){updateExecStatus('🏁 Flow ended');resolve()}
       else if(n.type==='error'){addLog('error','Error handled: '+ctx.error);ctx.error=null;executeChain(outIds,ctx,0).then(resolve).catch(reject)}
@@ -1857,6 +2045,23 @@ function executeNode(nid2,ctx,retryCount){
   });
 }
 function executeChain(ids,ctx,idx){if(idx>=ids.length)return Promise.resolve();return executeNode(ids[idx],ctx,0).then(function(){return executeChain(ids,ctx,idx+1)})}
+
+// ===== SAFE EXPRESSION EVALUATOR (for if/switch nodes) =====
+function safeEval(expr,input){
+  try{
+    var fn=new Function('input','with(input){return ('+expr+')}');
+    var result=fn(input);
+    return{ok:true,value:!!result};
+  }catch(e){
+    try{
+      var fn2=new Function('input','return ('+expr+')');
+      var result2=fn2(input);
+      return{ok:true,value:!!result2};
+    }catch(e2){
+      return{ok:false,error:e2.message};
+    }
+  }
+}
 
 // Fix executeChain - ctx is passed from parent scope
 function processNode(n,ctx){
@@ -2003,6 +2208,23 @@ function processNode(n,ctx){
         ctx._loopCount=(ctx._loopCount||0)+1;
         if(ctx._loopCount>maxIter){addLog('info','Loop limit reached');resolve({value:ctx.response})}
         else{resolve({value:ctx.response,shouldLoop:ctx._loopCount<maxIter})}
+        break;
+      case'if':
+        var condResult=safeEval(c.condition||'false',ctx);
+        if(!condResult.ok){addLog('error','If condition error: '+condResult.error);resolve({branch:false});break}
+        addLog('info','If → '+(condResult.value?'TRUE':'FALSE')+' ('+c.condition+')');
+        resolve({branch:condResult.value});
+        break;
+      case'switch':
+        var switchCases=c.cases||[];
+        var matchedIdx=-1;
+        for(var si=0;si<switchCases.length;si++){
+          var sc=switchCases[si];
+          var scResult=safeEval(sc.condition||'false',ctx);
+          if(scResult.ok&&scResult.value){matchedIdx=si;addLog('info','Switch → Case '+si+' ('+sc.outputLabel+')');break}
+        }
+        if(matchedIdx===-1){addLog('info','Switch → Default');resolve({switchBranch:switchCases.length})}
+        else{resolve({switchBranch:matchedIdx})}
         break;
       default:resolve({value:''});
     }
