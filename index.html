@@ -654,6 +654,14 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
   <textarea id="aiSystemPrompt" placeholder="You are a helpful assistant..." style="width:100%;background:var(--input-bg);border:1px solid var(--border);border-radius:10px;padding:12px;color:var(--text);font-size:14px;margin-top:4px;height:60px;resize:vertical"></textarea>
 </div>
 <div id="aiTestResult" style="margin-bottom:12px;font-size:13px;display:none"></div>
+<div style="margin-bottom:12px;padding:10px;background:var(--input-bg);border-radius:10px">
+  <label style="font-size:12px;color:var(--muted)">🧠 Long-Term Chat Memory</label>
+  <div style="display:flex;align-items:center;gap:8px;margin-top:6px">
+    <input type="checkbox" id="aiLongTermMemory" style="width:18px;height:18px;cursor:pointer">
+    <span style="font-size:13px;color:var(--text)">Save session summaries for context in new chats</span>
+  </div>
+  <div style="font-size:11px;color:var(--muted);margin-top:4px">Summarizes conversations and loads recent context automatically</div>
+</div>
 </div>
 <div class="modal-footer">
 <button onclick="testAiConnection()" style="flex:1;background:var(--success);color:white;border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:600;cursor:pointer">🧪 Test</button>
@@ -718,6 +726,17 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 </div>
 </div>
 
+<!-- Stats Dashboard Page -->
+<div class="page" id="statsPage">
+<div class="tpl-section">
+<h2>📊 Node Success Rate</h2>
+<div style="margin-bottom:12px">
+  <button onclick="loadNodeStats()" style="background:var(--accent);color:white;border:none;border-radius:12px;padding:12px 20px;font-size:14px;font-weight:600;cursor:pointer">🔄 Refresh</button>
+</div>
+<div id="statsTable" style="overflow-x:auto"></div>
+</div>
+</div>
+
 <!-- Bottom Navigation -->
 <div class="bottom-nav">
 <div class="nav-item active" onclick="showPage('templates')"><span class="icon">📋</span><span class="label">Templates</span></div>
@@ -726,6 +745,7 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 <div class="nav-item" onclick="showPage('wireframe')"><span class="icon">📐</span><span class="label">Wireframe</span></div>
 <div class="nav-item" onclick="showPage('chat')"><span class="icon">💬</span><span class="label">Chat</span></div>
 <div class="nav-item" onclick="showPage('history')"><span class="icon">📜</span><span class="label">History</span></div>
+<div class="nav-item" onclick="showPage('stats')"><span class="icon">📊</span><span class="label">Stats</span></div>
 <div class="nav-item" onclick="toggleLog()"><span class="icon">📋</span><span class="label">Log</span></div>
 </div>
 
@@ -1114,17 +1134,55 @@ function showPage(name){
   var pg=document.getElementById(name+'Page');
   if(pg)pg.classList.add('active');
   var navItems=document.querySelectorAll('.nav-item');
-  var pages=['templates','nodes','canvas','wireframe','chat','history','log'];
+  var pages=['templates','nodes','canvas','wireframe','chat','history','stats','log'];
   var idx=pages.indexOf(name);
   if(idx>=0&&idx<navItems.length)navItems[idx].classList.add('active');
   currentPage=name;
   if(name==='history')renderHistory();
+  if(name==='stats')loadNodeStats();
+  if(name==='chat')loadChatSummaries();
   if(name==='wireframe'){wfRenderTypeButtons();wfSetupGrid()}
   haptic(5);
 }
 function showUsersPage(){
   if(!isAdmin()){showToast('Admin access required');return}
   showPage('users');
+}
+function loadNodeStats(){
+  var statsDiv=document.getElementById('statsTable');
+  if(!statsDiv)return;
+  statsDiv.innerHTML='<div style="text-align:center;padding:20px;color:var(--muted)">Loading...</div>';
+  fetch(serverUrl+'/api/stats/node-success')
+  .then(function(r){return r.json()})
+  .then(function(data){
+    if(!data||data.length===0){
+      statsDiv.innerHTML='<div style="text-align:center;padding:20px;color:var(--muted)">No execution data yet. Run some flows first!</div>';
+      return;
+    }
+    var html='<table style="width:100%;border-collapse:collapse;font-size:13px">';
+    html+='<thead><tr style="background:var(--card);border:1px solid var(--border)">';
+    html+='<th style="padding:10px;text-align:left;border:1px solid var(--border)">Node Type</th>';
+    html+='<th style="padding:10px;text-align:center;border:1px solid var(--border)">Total</th>';
+    html+='<th style="padding:10px;text-align:center;border:1px solid var(--border)">Success</th>';
+    html+='<th style="padding:10px;text-align:center;border:1px solid var(--border)">Failed</th>';
+    html+='<th style="padding:10px;text-align:center;border:1px solid var(--border)">Rate</th>';
+    html+='</tr></thead><tbody>';
+    data.forEach(function(s){
+      var rateColor=s.successRate>=0.9?'var(--success)':s.successRate>=0.7?'var(--warning)':'var(--error)';
+      html+='<tr style="border:1px solid var(--border)">';
+      html+='<td style="padding:8px 10px;border:1px solid var(--border);font-weight:600">'+escHtml(s.nodeType)+'</td>';
+      html+='<td style="padding:8px 10px;text-align:center;border:1px solid var(--border)">'+s.total+'</td>';
+      html+='<td style="padding:8px 10px;text-align:center;border:1px solid var(--border);color:var(--success)">'+s.success+'</td>';
+      html+='<td style="padding:8px 10px;text-align:center;border:1px solid var(--border);color:var(--error)">'+s.failed+'</td>';
+      html+='<td style="padding:8px 10px;text-align:center;border:1px solid var(--border);color:'+rateColor+';font-weight:700">'+(s.successRate*100).toFixed(1)+'%</td>';
+      html+='</tr>';
+    });
+    html+='</tbody></table>';
+    statsDiv.innerHTML=html;
+  })
+  .catch(function(err){
+    statsDiv.innerHTML='<div style="text-align:center;padding:20px;color:var(--error)">Failed to load stats: '+escHtml(err.message)+'</div>';
+  });
 }
 function toggleTheme(){
   isDark=!isDark;document.body.classList.toggle('light',!isDark);
@@ -1276,7 +1334,7 @@ function addNodeAt(type,x,y,title){
 function getDefaultConfig(type){
   switch(type){
     case'start':return{command:'',retryOnFail:false,maxRetries:3};
-    case'agent':return{mode:'auto',provider:'mimo',apiKey:'',url:'https://api.xiaomimimo.com/v1/chat/completions',model:'mimo-v2.5',systemPrompt:'You are a smart AI assistant. Follow the user instructions EXACTLY. If they ask for HTML/CSS, output HTML/CSS. If they ask for Python, output Python. If they ask for JavaScript, output JavaScript. Output the correct code language as requested. Always output code in proper code blocks. Respond in Thai or English only. NEVER respond in Chinese.',headers:'{}',body:'{"model":"mimo-v2.5","messages":[{"role":"user","content":"{{input}}"}]}',responsePath:'',retryOnFail:true,maxRetries:3};
+    case'agent':return{mode:'auto',provider:'mimo',apiKey:'',url:'https://api.xiaomimimo.com/v1/chat/completions',model:'mimo-v2.5',systemPrompt:'You are a smart AI assistant. Follow the user instructions EXACTLY. If they ask for HTML/CSS, output HTML/CSS. If they ask for Python, output Python. If they ask for JavaScript, output JavaScript. Output the correct code language as requested. Always output code in proper code blocks. IMPORTANT: Respond in Thai or English ONLY. NEVER use Chinese characters (中文, 的, 了, 是, 我, 你, 他, 她, 它, 们, 这, 那, 什么, 怎么, 为什么, 哪里, 时候, 可以, 需要, 想要, 应该, 必须, 请, 谢谢, 你好, 再见). If any Chinese characters appear in your response, replace them with Thai or English equivalents immediately.',headers:'{}',body:'{"model":"mimo-v2.5","messages":[{"role":"user","content":"{{input}}"}]}',responsePath:'',useFewShot:'false',retryOnFail:true,maxRetries:3};
     case'localai':return{host:'localhost',port:11434,model:'gemma4:e4b',systemPrompt:'',bodyTemplate:'{}',retryOnFail:true,maxRetries:3};
     case'prompt':return{template:'{{input}}',separator:'\n---\n'};
     case'search':return{source:'duckduckgo',apiKey:'',apiUrl:''};
@@ -1633,7 +1691,13 @@ function buildConfigFields(n){
       html+=cfgInput('url','URL',c.url);html+=cfgInput('model','Model',c.model);
       html+=cfgTA('systemPrompt','System Prompt',c.systemPrompt);
       html+=cfgTA('headers','Headers JSON',c.headers);html+=cfgTA('body','Body JSON',c.body);
-      html+=cfgInput('responsePath','Response Path',c.responsePath);break;
+      html+=cfgInput('responsePath','Response Path',c.responsePath);
+      html+='<div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:12px">';
+      html+='<div style="font-size:12px;color:var(--accent);font-weight:700;margin-bottom:8px">🧠 Few-Shot Memory</div>';
+      html+=cfgSelect('useFewShot','Use past examples',c.useFewShot||'false',['true','false']);
+      html+='<div style="font-size:11px;color:var(--muted);margin-top:4px">Prepend similar past executions as examples to improve AI responses</div>';
+      html+='</div>';
+      break;
     case'localai':
       html+=cfgInput('host','Host',c.host);html+=cfgInput('port','Port',c.port);
       html+=cfgSelect('model','Model',c.model,['gemma4:e4b','qwen3.5:4b','qwen3.5:9b','gemma4:12b','qwen3.6:latest']);
@@ -1805,12 +1869,12 @@ var TEMPLATES={
   'local-ai-media':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('localai',200,260,'Local AI');var n3=addNodeAt('decision',200,440,'Has Media?');var n4=addNodeAt('imagegen',80,620,'Generate Image');var n5=addNodeAt('tts',320,620,'Text to Speech');var n6=addNodeAt('output',200,800,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id);connectNodes(n3.id,n5.id);connectNodes(n4.id,n6.id);connectNodes(n5.id,n6.id)},
   'local-ai-multi':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('localai',80,280,'Model A');var n3=addNodeAt('localai',320,280,'Model B');var n4=addNodeAt('output',200,480,'Compare Output');connectNodes(n1.id,n2.id);connectNodes(n1.id,n3.id);connectNodes(n2.id,n4.id);connectNodes(n3.id,n4.id)},
   'team-code':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Coder');n2.config.mode='code';n2.config.provider='mimo';n2.config.url='https://api.xiaomimimo.com/v1/chat/completions';n2.config.model='mimo-v2.5';n2.config.apiKey='';n2.config.systemPrompt='You are a smart developer. Follow the user instructions EXACTLY. If they ask for HTML/CSS, output HTML/CSS. If they ask for Python, output Python. Output the correct code language as requested. Respond in Thai or English only.';n2.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"You are a smart developer. Follow the user instructions EXACTLY. Output the correct code language as requested."},{"role":"user","content":"{{input}}"}]}';var n3=addNodeAt('qualitygate',200,440,'Quality Check');n3.config.checkNotEmpty=true;n3.config.minLength=10;n3.config.checkFormat='code';var n4=addNodeAt('output',200,620,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id)},
-  'web-summary':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('search',200,260,'Search');var n3=addNodeAt('agent',200,440,'Summarize');n3.config.provider='mimo';n3.config.url='https://api.xiaomimimo.com/v1/chat/completions';n3.config.model='mimo-v2.5';n3.config.apiKey='';n3.config.systemPrompt='You are a content summarizer. Summarize the content in bullet points. Respond in Thai or English only. NEVER respond in Chinese.';n3.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"You are a content summarizer. Summarize the content in bullet points. Respond in Thai or English only."},{"role":"user","content":"Summarize this content: {{input}}"}]}';var n4=addNodeAt('output',200,620,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id)},
-  'code-review':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Reviewer');n2.config.mode='code';n2.config.provider='mimo';n2.config.url='https://api.xiaomimimo.com/v1/chat/completions';n2.config.model='mimo-v2.5';n2.config.apiKey='';n2.config.systemPrompt='You are a code reviewer. Analyze the code, find bugs, and suggest fixes. Respond in Thai or English only. NEVER respond in Chinese.';n2.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"You are a code reviewer. Analyze the code, find bugs, and suggest fixes. Respond in Thai or English only."},{"role":"user","content":"Review this code: {{input}}"}]}';var n3=addNodeAt('output',200,440,'Review Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id)},
-  'content-gen':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Writer');n2.config.provider='mimo';n2.config.url='https://api.xiaomimimo.com/v1/chat/completions';n2.config.model='mimo-v2.5';n2.config.apiKey='';n2.config.systemPrompt='You are a content writer. Write engaging content about the topic. Respond in Thai or English only. NEVER respond in Chinese.';n2.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"You are a content writer. Write engaging content about the topic. Respond in Thai or English only."},{"role":"user","content":"Write content about: {{input}}"}]}';var n3=addNodeAt('qualitygate',200,440,'Quality Check');n3.config.checkNotEmpty=true;n3.config.minLength=50;n3.config.checkLanguage='english';var n4=addNodeAt('output',200,620,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id)},
-  'research':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('search',200,260,'Search');var n3=addNodeAt('agent',200,440,'Analyze');n3.config.provider='mimo';n3.config.url='https://api.xiaomimimo.com/v1/chat/completions';n3.config.model='mimo-v2.5';n3.config.apiKey='';n3.config.systemPrompt='You are a research analyst. Analyze the data and provide insights. Respond in Thai or English only. NEVER respond in Chinese.';n3.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"You are a research analyst. Analyze the data and provide insights. Respond in Thai or English only."},{"role":"user","content":"Analyze this data: {{input}}"}]}';var n4=addNodeAt('agent',200,620,'Summarize');n4.config.provider='mimo';n4.config.url='https://api.xiaomimimo.com/v1/chat/completions';n4.config.model='mimo-v2.5';n4.config.apiKey='';n4.config.systemPrompt='You are a research summarizer. Summarize the analysis in bullet points. Respond in Thai or English only. NEVER respond in Chinese.';n4.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"You are a research summarizer. Summarize the analysis in bullet points. Respond in Thai or English only."},{"role":"user","content":"Summarize: {{input}}"}]}';var n5=addNodeAt('output',200,800,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id);connectNodes(n4.id,n5.id)},
-  'translate':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Translate');n2.config.provider='mimo';n2.config.url='https://api.xiaomimimo.com/v1/chat/completions';n2.config.model='mimo-v2.5';n2.config.apiKey='';n2.config.systemPrompt='You are a translator. Translate the text to English. Respond in Thai or English only. NEVER respond in Chinese.';n2.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"You are a translator. Translate the text to English. Respond in Thai or English only."},{"role":"user","content":"Translate to English: {{input}}"}]}';var n3=addNodeAt('qualitygate',200,440,'Quality Check');n3.config.checkNotEmpty=true;n3.config.checkLanguage='english';var n4=addNodeAt('output',200,620,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id)},
-  'api-workflow':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('database',200,260,'API Call');n2.config.method='GET';var n3=addNodeAt('agent',200,440,'Analyze');n3.config.provider='mimo';n3.config.url='https://api.xiaomimimo.com/v1/chat/completions';n3.config.model='mimo-v2.5';n3.config.apiKey='';n3.config.systemPrompt='You are a data analyst. Analyze the API response and provide insights. Respond in Thai or English only. NEVER respond in Chinese.';n3.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"You are a data analyst. Analyze the API response and provide insights. Respond in Thai or English only."},{"role":"user","content":"Analyze this API response: {{input}}"}]}';var n4=addNodeAt('output',200,620,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id)},
+  'web-summary':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('search',200,260,'Search');var n3=addNodeAt('agent',200,440,'Summarize');n3.config.provider='mimo';n3.config.url='https://api.xiaomimimo.com/v1/chat/completions';n3.config.model='mimo-v2.5';n3.config.apiKey='';n3.config.systemPrompt='You are a content summarizer. Summarize the content in bullet points. Respond in Thai or English only. NEVER use Chinese characters.';n3.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"You are a content summarizer. Summarize the content in bullet points. Respond in Thai or English only."},{"role":"user","content":"Summarize this content: {{input}}"}]}';var n4=addNodeAt('output',200,620,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id)},
+  'code-review':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Reviewer');n2.config.mode='code';n2.config.provider='mimo';n2.config.url='https://api.xiaomimimo.com/v1/chat/completions';n2.config.model='mimo-v2.5';n2.config.apiKey='';n2.config.systemPrompt='You are a code reviewer. Analyze the code, find bugs, and suggest fixes. Respond in Thai or English only. NEVER use Chinese characters.';n2.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"You are a code reviewer. Analyze the code, find bugs, and suggest fixes. Respond in Thai or English only."},{"role":"user","content":"Review this code: {{input}}"}]}';var n3=addNodeAt('output',200,440,'Review Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id)},
+  'content-gen':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Writer');n2.config.provider='mimo';n2.config.url='https://api.xiaomimimo.com/v1/chat/completions';n2.config.model='mimo-v2.5';n2.config.apiKey='';n2.config.systemPrompt='You are a content writer. Write engaging content about the topic. Respond in Thai or English only. NEVER use Chinese characters.';n2.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"You are a content writer. Write engaging content about the topic. Respond in Thai or English only."},{"role":"user","content":"Write content about: {{input}}"}]}';var n3=addNodeAt('qualitygate',200,440,'Quality Check');n3.config.checkNotEmpty=true;n3.config.minLength=50;n3.config.checkLanguage='english';var n4=addNodeAt('output',200,620,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id)},
+  'research':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('search',200,260,'Search');var n3=addNodeAt('agent',200,440,'Analyze');n3.config.provider='mimo';n3.config.url='https://api.xiaomimimo.com/v1/chat/completions';n3.config.model='mimo-v2.5';n3.config.apiKey='';n3.config.systemPrompt='You are a research analyst. Analyze the data and provide insights. Respond in Thai or English only. NEVER use Chinese characters.';n3.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"You are a research analyst. Analyze the data and provide insights. Respond in Thai or English only."},{"role":"user","content":"Analyze this data: {{input}}"}]}';var n4=addNodeAt('agent',200,620,'Summarize');n4.config.provider='mimo';n4.config.url='https://api.xiaomimimo.com/v1/chat/completions';n4.config.model='mimo-v2.5';n4.config.apiKey='';n4.config.systemPrompt='You are a research summarizer. Summarize the analysis in bullet points. Respond in Thai or English only. NEVER use Chinese characters.';n4.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"You are a research summarizer. Summarize the analysis in bullet points. Respond in Thai or English only."},{"role":"user","content":"Summarize: {{input}}"}]}';var n5=addNodeAt('output',200,800,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id);connectNodes(n4.id,n5.id)},
+  'translate':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Translate');n2.config.provider='mimo';n2.config.url='https://api.xiaomimimo.com/v1/chat/completions';n2.config.model='mimo-v2.5';n2.config.apiKey='';n2.config.systemPrompt='You are a translator. Translate the text to English. Respond in Thai or English only. NEVER use Chinese characters.';n2.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"You are a translator. Translate the text to English. Respond in Thai or English only."},{"role":"user","content":"Translate to English: {{input}}"}]}';var n3=addNodeAt('qualitygate',200,440,'Quality Check');n3.config.checkNotEmpty=true;n3.config.checkLanguage='english';var n4=addNodeAt('output',200,620,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id)},
+  'api-workflow':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('database',200,260,'API Call');n2.config.method='GET';var n3=addNodeAt('agent',200,440,'Analyze');n3.config.provider='mimo';n3.config.url='https://api.xiaomimimo.com/v1/chat/completions';n3.config.model='mimo-v2.5';n3.config.apiKey='';n3.config.systemPrompt='You are a data analyst. Analyze the API response and provide insights. Respond in Thai or English only. NEVER use Chinese characters.';n3.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"You are a data analyst. Analyze the API response and provide insights. Respond in Thai or English only."},{"role":"user","content":"Analyze this API response: {{input}}"}]}';var n4=addNodeAt('output',200,620,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id)},
   'big-project':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Analyze');n2.config.provider='mimo';n2.config.url='https://api.xiaomimimo.com/v1/chat/completions';n2.config.model='mimo-v2.5';n2.config.apiKey='';n2.config.systemPrompt='You are a project analyst. Analyze requirements concisely in 200 words max.';n2.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"Analyze concisely in 200 words max."},{"role":"user","content":"Analyze: {{input}}"}]}';var n3=addNodeAt('agent',200,440,'Design');n3.config.provider='mimo';n3.config.url='https://api.xiaomimimo.com/v1/chat/completions';n3.config.model='mimo-v2.5';n3.config.apiKey='';n3.config.systemPrompt='You are a system designer. Design architecture concisely in 300 words max.';n3.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"Design architecture concisely in 300 words max."},{"role":"user","content":"Design: {{input}}"}]}';var n4=addNodeAt('agent',200,620,'Code');n4.config.mode='code';n4.config.provider='mimo';n4.config.url='https://api.xiaomimimo.com/v1/chat/completions';n4.config.model='mimo-v2.5';n4.config.apiKey='';n4.config.systemPrompt='You are a smart developer. Output clean code concisely.';n4.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"Output clean code concisely."},{"role":"user","content":"{{input}}"}]}';var n5=addNodeAt('agent',200,800,'Test');n5.config.mode='code';n5.config.provider='mimo';n5.config.url='https://api.xiaomimimo.com/v1/chat/completions';n5.config.model='mimo-v2.5';n5.config.apiKey='';n5.config.systemPrompt='You are a QA tester. Test code and report results concisely.';n5.config.body='{"model":"mimo-v2.5","messages":[{"role":"system","content":"Test code concisely."},{"role":"user","content":"Test: {{input}}"}]}';var n6=addNodeAt('output',200,980,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id);connectNodes(n4.id,n5.id);connectNodes(n5.id,n6.id)},
   'multimedia-gen':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Plan');var n3=addNodeAt('imagegen',40,460,'Image');var n4=addNodeAt('videogen',200,460,'Video');var n5=addNodeAt('tts',360,460,'Speech');var n6=addNodeAt('output',200,660,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n2.id,n4.id);connectNodes(n2.id,n5.id);connectNodes(n3.id,n6.id);connectNodes(n4.id,n6.id);connectNodes(n5.id,n6.id)},
   'content-pipeline':function(){var n1=addNodeAt('start',200,80,'Start');var n2=addNodeAt('agent',200,260,'Write');var n3=addNodeAt('imagegen',200,440,'Image');var n4=addNodeAt('tts',200,620,'Speech');var n5=addNodeAt('output',200,800,'Output');connectNodes(n1.id,n2.id);connectNodes(n2.id,n3.id);connectNodes(n3.id,n4.id);connectNodes(n4.id,n5.id)},
@@ -1856,7 +1920,7 @@ function runFlow(){
   showExecStatus('🚀 Starting...','Preparing flow...',0,execTotalSteps);
   addLog('info','▶ Starting flow execution...');haptic(50);
   var startNode=nodes.find(function(n){return n.type==='start'});
-  var context={input:startNode.config.command||'',response:'',data:null,error:null};
+  var context={input:startNode.config.command||'',response:'',data:null,error:null,workflowId:'local',executionId:Date.now().toString(36)+Math.random().toString(36).slice(2,7)};
   executeNode(startNode.id,context).then(function(){
     isRunning=false;currentAbortController=null;clearRunningStates();hideExecStatus();
     document.getElementById('runBtn').style.display='';document.getElementById('stopBtn').style.display='none';
@@ -1872,6 +1936,7 @@ function runFlow(){
     // Show final output summary
     showFlowSummary(context);
     showToast('✅ Flow complete!');haptic([50,50,50]);
+    trackFlowPattern();
   }).catch(function(err){
     if(err.name==='AbortError')return;
     isRunning=false;currentAbortController=null;clearRunningStates();hideExecStatus();
@@ -2095,6 +2160,7 @@ function processNode(n,ctx){
         if(!agentBody.model)agentBody.model=c.model||selectedModel;
         if(!agentBody.messages)agentBody.messages=[{role:'user',content:ctx.input||''}];
         if(c.systemPrompt)agentBody.messages.unshift({role:'system',content:c.systemPrompt});
+        if(ctx._lastQualityGateError){var originalInput=ctx.input||'';var retryPrefix='Your previous attempt did not pass quality check. Reason: '+ctx._lastQualityGateError+'\nPlease fix this and try again.\n\nOriginal task: ';var userIdx=agentBody.messages.findIndex(function(m){return m.role==='user'});if(userIdx>=0){agentBody.messages[userIdx].content=retryPrefix+originalInput}else{agentBody.messages.push({role:'user',content:retryPrefix+originalInput})}delete ctx._lastQualityGateError}
         agentBody.stream=false;
         
         var agentHeaders={'Content-Type':'application/json'};
@@ -2178,7 +2244,7 @@ function processNode(n,ctx){
         if(c.checkFormat==='code'&&input.indexOf('```')===-1&&input.indexOf('function')===-1&&input.indexOf('def ')===-1)errors.push('Not code format');
         if(c.checkLanguage==='english'&&/[\u4e00-\u9fa5]/.test(input))errors.push('Contains Chinese characters');
         if(c.checkLanguage==='thai'&&!/[\u0e00-\u0e7f]/.test(input)&&input.length>0)errors.push('No Thai characters found');
-        if(errors.length>0){ctx.response='❌ QUALITY GATE FAILED:\\n'+errors.join('\\n');addLog('error','Quality Gate: '+errors.join(', '));resolve({value:ctx.response,passed:false})}
+        if(errors.length>0){var qgReason=errors.join(', ');ctx.response='❌ QUALITY GATE FAILED:\\n'+qgReason;ctx._lastQualityGateError=qgReason;addLog('error','Quality Gate: '+qgReason);try{fetch(serverUrl+'/api/failures',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({timestamp:new Date().toISOString(),workflowId:ctx.workflowId||'unknown',nodeId:n.id,input:(ctx.input||'').substring(0,2000),output:(input||'').substring(0,2000),failureReason:qgReason,execution_id:ctx.executionId||Date.now().toString(36)})})}catch(e){}reject(new Error('QUALITY_GATE_FAILED: '+qgReason))}
         else{ctx.response='✅ QUALITY GATE PASSED\\nLength: '+input.length+' chars';addLog('success','Quality Gate passed');resolve({value:ctx.response,passed:true})}
         break;
       case'transform':
@@ -2265,6 +2331,46 @@ function send(){
   addMessage('user',text);input.value='';addLog('info','User: '+text.substring(0,80));sendToAI(text);haptic(10);
 }
 var chatHistory=[];
+var chatSummaries=[];
+var chatSessionId=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+function loadChatSummaries(){
+  var aiSettings=getAiSettings();
+  if(!aiSettings||!aiSettings.longTermMemory)return;
+  fetch(serverUrl+'/api/chat/summaries')
+  .then(function(r){return r.json()})
+  .then(function(d){
+    if(d.summaries&&d.summaries.length>0){
+      chatSummaries=d.summaries.slice(0,2);
+      addLog('info','Loaded '+chatSummaries.length+' chat summaries');
+    }
+  })
+  .catch(function(e){addLog('error','Failed to load summaries')});
+}
+
+function saveChatSummary(){
+  var aiSettings=getAiSettings();
+  if(!aiSettings||!aiSettings.longTermMemory)return;
+  if(chatHistory.length<10)return;
+  var recentMessages=chatHistory.slice(-20);
+  var conversationText=recentMessages.map(function(m){return m.role+': '+m.content}).join('\n');
+  var summaryPrompt='Summarize this conversation in 2-4 sentences, focusing on key facts and decisions:\n\n'+conversationText.substring(0,3000);
+  var model=aiSettings.model||'mimo-v2.5';
+  var messages=[{role:'system',content:'You are a concise summarizer. Output only the summary, no extra text.'},{role:'user',content:summaryPrompt}];
+  fetch(serverUrl+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:model,messages:messages})})
+  .then(function(r){return r.json()})
+  .then(function(d){
+    var summary='';
+    if(d.choices&&d.choices[0]&&d.choices[0].message){summary=d.choices[0].message.content}
+    else if(d.message&&d.message.content){summary=d.message.content}
+    if(summary){
+      fetch(serverUrl+'/api/chat/summaries',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({timestamp:new Date().toISOString(),sessionId:chatSessionId,summary:summary.substring(0,1000)})})
+      .then(function(){addLog('success','Chat summary saved')})
+      .catch(function(e){addLog('error','Failed to save summary')});
+    }
+  })
+  .catch(function(e){addLog('error','Failed to generate summary')});
+}
 
 // ===== XHR Helper (Android WebView safe) =====
 function fetchXHR(url,options,callback){
@@ -2333,6 +2439,7 @@ function loadAiSettings(){
       document.getElementById('aiApiKey').value=s.apiKey||'';
       document.getElementById('aiModel').value=s.model||'mimo-v2.5';
       document.getElementById('aiSystemPrompt').value=s.systemPrompt||'';
+      document.getElementById('aiLongTermMemory').checked=s.longTermMemory===true;
     }
   }catch(e){}
 }
@@ -2342,7 +2449,8 @@ function saveAiSettings(){
     url:document.getElementById('aiApiUrl').value,
     apiKey:document.getElementById('aiApiKey').value,
     model:document.getElementById('aiModel').value,
-    systemPrompt:document.getElementById('aiSystemPrompt').value
+    systemPrompt:document.getElementById('aiSystemPrompt').value,
+    longTermMemory:document.getElementById('aiLongTermMemory').checked
   };
   localStorage.setItem('fb_ai_settings',JSON.stringify(s));
   showToast('✅ Settings saved');
@@ -2500,7 +2608,20 @@ function sendToAI(text){
   chatHistory.push({role:'user',content:text});
   if(chatHistory.length>20)chatHistory=chatHistory.slice(-20);
   
-  var systemPrompt=aiSettings&&aiSettings.systemPrompt?aiSettings.systemPrompt:'You are a smart AI assistant. Follow user instructions EXACTLY. Respond in Thai or English only. NEVER respond in Chinese.';
+  // Generate summary if crossing threshold
+  if(chatHistory.length===20&&aiSettings&&aiSettings.longTermMemory){
+    saveChatSummary();
+  }
+  
+  var systemPrompt=aiSettings&&aiSettings.systemPrompt?aiSettings.systemPrompt:'You are a smart AI assistant. Follow user instructions EXACTLY. Respond in Thai or English only. NEVER use Chinese characters (中文, 的, 了, 是, 我, 你, 他, 她, 它, 们, 这, 那, 什么, 怎么, 为什么, 哪里, 时候, 可以, 需要, 想要, 应该, 必须, 请, 谢谢, 你好, 再见). If any Chinese characters appear in your response, replace them with Thai or English equivalents immediately.';
+  
+  // Prepend chat summaries if enabled
+  if(aiSettings&&aiSettings.longTermMemory&&chatSummaries.length>0){
+    var summaryContext='Context from recent conversations:\n';
+    chatSummaries.forEach(function(s){summaryContext+=s.summary+'\n'});
+    systemPrompt=summaryContext+'\n'+systemPrompt;
+  }
+  
   var messages=[{role:'system',content:systemPrompt}].concat(chatHistory.slice(-10));
   
   if(useCustom){
@@ -2719,6 +2840,91 @@ function loadFromStorage(){
 function saveExecutionHistory(){try{localStorage.setItem('fb_history',JSON.stringify(executionHistory))}catch(e){}}
 function loadExecutionHistory(){try{var saved=localStorage.getItem('fb_history');if(saved){executionHistory=JSON.parse(saved)}}catch(e){}}
 var autoSaveInterval=setInterval(saveToStorage,1000);
+
+// ===== AUTO-SUGGEST TEMPLATE =====
+var flowPatternCounts=JSON.parse(localStorage.getItem('fb_flow_pattern_counts')||'{}');
+var dismissedPatterns=JSON.parse(localStorage.getItem('fb_dismissed_patterns')||'{}');
+
+function getFlowPatternSignature(){
+  if(nodes.length===0)return null;
+  var nodeTypes=nodes.map(function(n){return n.type}).sort();
+  var startNode=nodes.find(function(n){return n.type==='start'});
+  if(!startNode)return nodeTypes.join('->');
+  var ordered=[];
+  var visited={};
+  function walk(nid){
+    if(visited[nid])return;
+    visited[nid]=true;
+    var node=nodes.find(function(n){return n.id===nid});
+    if(node)ordered.push(node.type);
+    conns.filter(function(c){return c.from===nid}).forEach(function(c){walk(c.to)});
+  }
+  walk(startNode.id);
+  if(ordered.length===0)ordered=nodeTypes;
+  return ordered.join('->');
+}
+
+function hashPattern(pattern){
+  var hash=0;
+  for(var i=0;i<pattern.length;i++){
+    hash=((hash<<5)-hash)+pattern.charCodeAt(i);
+    hash=hash&hash;
+  }
+  return Math.abs(hash).toString(36);
+}
+
+function isPatternAlreadyTemplate(pattern){
+  var savedTemplates=['start->agent->qualitygate->output','start->agent->output','start->search->agent->output','start->agent->transform->output','start->process->output','start->decision->output','start->agent->delay->output'];
+  return savedTemplates.indexOf(pattern)>=0;
+}
+
+function trackFlowPattern(){
+  var pattern=getFlowPatternSignature();
+  if(!pattern)return;
+  if(isPatternAlreadyTemplate(pattern))return;
+  var hash=hashPattern(pattern);
+  if(dismissedPatterns[hash])return;
+  flowPatternCounts[pattern]=(flowPatternCounts[pattern]||0)+1;
+  localStorage.setItem('fb_flow_pattern_counts',JSON.stringify(flowPatternCounts));
+  if(flowPatternCounts[pattern]>=3){
+    showTemplateSuggestion(pattern);
+  }
+}
+
+function showTemplateSuggestion(pattern){
+  var hash=hashPattern(pattern);
+  if(dismissedPatterns[hash])return;
+  var existing=document.getElementById('templateSuggestion');
+  if(existing)existing.remove();
+  var banner=document.createElement('div');
+  banner.id='templateSuggestion';
+  banner.style.cssText='position:fixed;top:calc(60px + var(--sat));left:16px;right:16px;background:linear-gradient(135deg,var(--accent),#8b5cf6);color:white;padding:14px 16px;border-radius:14px;z-index:150;box-shadow:0 8px 32px rgba(0,0,0,.3);animation:slideDown .3s ease;display:flex;align-items:center;gap:10px;font-size:13px';
+  banner.innerHTML='<span style="flex:1">💡 You\'ve built a similar flow 3 times — save as a template?</span>'+
+    '<button onclick="saveCurrentAsTemplate()" style="background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.3);color:white;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap">Save</button>'+
+    '<button onclick="dismissTemplateSuggestion(\''+hash+'\')" style="background:rgba(255,255,255,.1);border:none;color:rgba(255,255,255,.7);padding:6px 10px;border-radius:8px;font-size:12px;cursor:pointer">Dismiss</button>';
+  document.body.appendChild(banner);
+  setTimeout(function(){if(banner.parentNode)banner.remove()},10000);
+}
+
+function dismissTemplateSuggestion(hash){
+  dismissedPatterns[hash]=true;
+  localStorage.setItem('fb_dismissed_patterns',JSON.stringify(dismissedPatterns));
+  var banner=document.getElementById('templateSuggestion');
+  if(banner)banner.remove();
+  addLog('info','Template suggestion dismissed');
+}
+
+function saveCurrentAsTemplate(){
+  var banner=document.getElementById('templateSuggestion');
+  if(banner)banner.remove();
+  saveFlowToServer();
+  var pattern=getFlowPatternSignature();
+  if(pattern){
+    var hash=hashPattern(pattern);
+    flowPatternCounts[pattern]=0;
+    localStorage.setItem('fb_flow_pattern_counts',JSON.stringify(flowPatternCounts));
+  }
+}
 
 // ===== FLOW IMPORT/EXPORT (Server) =====
 function saveFlowToServer(){

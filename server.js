@@ -8,6 +8,7 @@ const { runWorkflowServerSide } = require('./engine');
 const PORT = 8890;
 const HTTPS_PORT = 8443;
 const BASE = __dirname;
+const DATA_DIR = path.join(BASE, 'data');
 const OLLAMA_HOST = '127.0.0.1';
 const OLLAMA_PORT = 11434;
 const MIMO_API_KEY = process.env.MIMO_API_KEY || 'sk-sc74wh1nvcvzrfec9zjw4svhakeaevo0nt40ybk8r02u9tvv';
@@ -629,6 +630,27 @@ async function handleRequest(req, res) {
         return;
     }
 
+    // ===== PUBLIC ENDPOINTS (no auth required) =====
+    if (req.url === '/api/failures' && req.method === 'POST') {
+        try {
+            const body = JSON.parse(await readBody(req));
+            const failureLog = {
+                timestamp: body.timestamp || new Date().toISOString(),
+                workflowId: body.workflowId || 'unknown',
+                nodeId: body.nodeId || null,
+                input: (body.input || '').substring(0, 2000),
+                output: (body.output || '').substring(0, 2000),
+                failureReason: body.failureReason || '',
+                execution_id: body.execution_id || Date.now().toString(36)
+            };
+            const logPath = path.join(DATA_DIR, 'failures.jsonl');
+            fs.appendFileSync(logPath, JSON.stringify(failureLog) + '\n');
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ ok: true }));
+        } catch (e) { console.error('Log failure error:', e.message); res.writeHead(500, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'Log failed: ' + e.message })); }
+        return;
+    }
+
     // ===== STATIC FILES (public - before auth check) =====
     if (!req.url.startsWith('/api/')) {
         let filePath = req.url === '/' ? '/index.html' : req.url;
@@ -1074,6 +1096,94 @@ async function handleRequest(req, res) {
             res.writeHead(200, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ executions }));
         } catch { res.writeHead(500, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'Read failed' })); }
+        return;
+    }
+
+    if (req.url === '/api/stats/node-success' && req.method === 'GET') {
+        const token = extractToken(req);
+        const apiKey = req.headers['x-api-key'];
+        if (!((token && verifyToken(token)) || (apiKey === API_KEY))) {
+            res.writeHead(401, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'Authentication required' }));
+            return;
+        }
+        try {
+            const logPath = path.join(DATA_DIR, 'executions.jsonl');
+            if (!fs.existsSync(logPath)) {
+                res.writeHead(200, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify([]));
+                return;
+            }
+            const lines = fs.readFileSync(logPath, 'utf8').trim().split('\n').filter(Boolean);
+            const executions = lines.map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+            const nodeStats = {};
+            executions.forEach(exec => {
+                if (exec.executionLog && Array.isArray(exec.executionLog)) {
+                    exec.executionLog.forEach(step => {
+                        const nodeType = step.type || 'unknown';
+                        if (!nodeStats[nodeType]) {
+                            nodeStats[nodeType] = { nodeType, total: 0, success: 0, failed: 0 };
+                        }
+                        nodeStats[nodeType].total++;
+                        if (step.status === 'success') nodeStats[nodeType].success++;
+                        else if (step.status === 'error') nodeStats[nodeType].failed++;
+                    });
+                }
+            });
+            const result = Object.values(nodeStats).map(s => ({
+                ...s,
+                successRate: s.total > 0 ? Math.round((s.success / s.total) * 100) / 100 : 0
+            }));
+            result.sort((a, b) => a.successRate - b.successRate);
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify(result));
+        } catch (e) { console.error('Stats error:', e.message); res.writeHead(500, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'Stats failed: ' + e.message })); }
+        return;
+    }
+
+    if (req.url === '/api/chat/summaries' && req.method === 'POST') {
+        const token = extractToken(req);
+        const apiKey = req.headers['x-api-key'];
+        if (!((token && verifyToken(token)) || (apiKey === API_KEY))) {
+            res.writeHead(401, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'Authentication required' }));
+            return;
+        }
+        try {
+            const body = JSON.parse(await readBody(req));
+            const summaryLog = {
+                timestamp: body.timestamp || new Date().toISOString(),
+                sessionId: body.sessionId || Date.now().toString(36),
+                summary: (body.summary || '').substring(0, 1000)
+            };
+            const logPath = path.join(DATA_DIR, 'chat-summaries.jsonl');
+            fs.appendFileSync(logPath, JSON.stringify(summaryLog) + '\n');
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ ok: true }));
+        } catch (e) { console.error('Save summary error:', e.message); res.writeHead(500, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'Save summary failed: ' + e.message })); }
+        return;
+    }
+
+    if (req.url === '/api/chat/summaries' && req.method === 'GET') {
+        const token = extractToken(req);
+        const apiKey = req.headers['x-api-key'];
+        if (!((token && verifyToken(token)) || (apiKey === API_KEY))) {
+            res.writeHead(401, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'Authentication required' }));
+            return;
+        }
+        try {
+            const logPath = path.join(DATA_DIR, 'chat-summaries.jsonl');
+            if (!fs.existsSync(logPath)) {
+                res.writeHead(200, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ summaries: [] }));
+                return;
+            }
+            const lines = fs.readFileSync(logPath, 'utf8').trim().split('\n').filter(Boolean);
+            const summaries = lines.map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean).slice(-2).reverse();
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ summaries }));
+        } catch (e) { console.error('Read summaries error:', e.message); res.writeHead(500, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'Read summaries failed: ' + e.message })); }
         return;
     }
 

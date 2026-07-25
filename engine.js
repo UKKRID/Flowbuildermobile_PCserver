@@ -25,6 +25,36 @@ function safeEval(expr, input) {
   }
 }
 
+// ==================== FEW-SHOT MEMORY ====================
+function findSimilarExecutions(input, limit = 3) {
+  try {
+    const logPath = path.join(DATA_DIR, 'executions.jsonl');
+    if (!fs.existsSync(logPath)) return [];
+    const lines = fs.readFileSync(logPath, 'utf8').trim().split('\n').filter(Boolean);
+    const executions = lines.map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(e => e && e.status === 'success' && e.input && e.output);
+    if (executions.length === 0) return [];
+    const inputLower = (input || '').toLowerCase();
+    const inputWords = inputLower.split(/\s+/).filter(w => w.length > 2);
+    const scored = executions.map(exec => {
+      const execInput = (typeof exec.input === 'string' ? exec.input : JSON.stringify(exec.input || '')).toLowerCase();
+      const execWords = execInput.split(/\s+/).filter(w => w.length > 2);
+      let matches = 0;
+      for (const w of inputWords) {
+        if (execWords.includes(w) || execInput.indexOf(w) >= 0) matches++;
+      }
+      for (const w of execWords) {
+        if (inputWords.includes(w) || inputLower.indexOf(w) >= 0) matches++;
+      }
+      const output = (typeof exec.output === 'string' ? exec.output : JSON.stringify(exec.output || '')).substring(0, 500);
+      return { input: execInput.substring(0, 500), output, score: matches, timestamp: exec.timestamp };
+    });
+    scored.sort((a, b) => b.score - a.score);
+    return scored.slice(0, limit).filter(e => e.score > 0);
+  } catch (e) {
+    return [];
+  }
+}
+
 // ==================== HTTP FETCH WITH RETRY ====================
 async function fetchWithRetry(url, options, retries = 3) {
   const retryDelay = 1000;
@@ -172,8 +202,23 @@ async function executeNodeServerSide(node, ctx) {
       if (c.checkFormat === 'html' && qgInput.indexOf('<') === -1) qgErrors.push('Not HTML');
       if (c.checkFormat === 'code' && qgInput.indexOf('```') === -1) qgErrors.push('Not code');
       if (qgErrors.length > 0) {
-        ctx.response = '❌ QUALITY GATE FAILED: ' + qgErrors.join(', ');
-        return { value: ctx.response, passed: false };
+        const qgReason = qgErrors.join(', ');
+        ctx.response = '❌ QUALITY GATE FAILED: ' + qgReason;
+        ctx._lastQualityGateError = qgReason;
+        try {
+          const failureLog = {
+            timestamp: new Date().toISOString(),
+            workflowId: ctx.workflowId || 'unknown',
+            nodeId: node.id,
+            input: (ctx.input || '').substring(0, 2000),
+            output: (qgInput || '').substring(0, 2000),
+            failureReason: qgReason,
+            execution_id: ctx.executionId || Date.now().toString(36)
+          };
+          const failurePath = path.join(DATA_DIR, 'failures.jsonl');
+          fs.appendFileSync(failurePath, JSON.stringify(failureLog) + '\n');
+        } catch (e) { /* ignore log errors */ }
+        throw new Error('QUALITY_GATE_FAILED: ' + qgReason);
       }
       ctx.response = '✅ QUALITY GATE PASSED: ' + qgInput.length + ' chars';
       return { value: ctx.response, passed: true };
@@ -279,6 +324,33 @@ async function executeNodeServerSide(node, ctx) {
       if (!agentBody.model) agentBody.model = c.model || 'mimo-v2.5';
       if (!agentBody.messages) agentBody.messages = [{ role: 'user', content: ctx.input || '' }];
       if (c.systemPrompt) agentBody.messages.unshift({ role: 'system', content: c.systemPrompt });
+      if (c.useFewShot === 'true' || c.useFewShot === true) {
+        const similar = findSimilarExecutions(ctx.input || '', 3);
+        if (similar.length > 0) {
+          let fewShotPrefix = 'Here are examples of similar tasks that succeeded before:\n';
+          similar.forEach((ex, i) => {
+            fewShotPrefix += 'Example ' + (i + 1) + ': Input: "' + ex.input + '" → Output: "' + ex.output + '"\n';
+          });
+          fewShotPrefix += '\nNow complete this task: ';
+          const userMsgIdx = agentBody.messages.findIndex(m => m.role === 'user');
+          if (userMsgIdx >= 0) {
+            agentBody.messages[userMsgIdx].content = fewShotPrefix + agentBody.messages[userMsgIdx].content;
+          } else {
+            agentBody.messages.push({ role: 'user', content: fewShotPrefix + (ctx.input || '') });
+          }
+        }
+      }
+      if (ctx._lastQualityGateError) {
+        const originalInput = ctx.input || '';
+        const retryPrefix = 'Your previous attempt did not pass quality check. Reason: ' + ctx._lastQualityGateError + '\nPlease fix this and try again.\n\nOriginal task: ';
+        const userMsgIdx = agentBody.messages.findIndex(m => m.role === 'user');
+        if (userMsgIdx >= 0) {
+          agentBody.messages[userMsgIdx].content = retryPrefix + originalInput;
+        } else {
+          agentBody.messages.push({ role: 'user', content: retryPrefix + originalInput });
+        }
+        delete ctx._lastQualityGateError;
+      }
       agentBody.stream = false;
 
       const agentHeaders = { 'Content-Type': 'application/json' };
@@ -371,12 +443,15 @@ async function runWorkflowServerSide(workflowId, initialInput) {
   if (!startNode) throw new Error('No start node found');
 
   // Initialize context
+  const executionId = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const ctx = {
     input: (startNode.config && startNode.config.command) || initialInput || '',
     response: '',
     data: null,
     error: null,
-    _loopCount: 0
+    _loopCount: 0,
+    workflowId: workflowId,
+    executionId: executionId
   };
 
   // Recursive node executor
