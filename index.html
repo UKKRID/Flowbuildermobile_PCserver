@@ -1335,7 +1335,7 @@ function getDefaultConfig(type){
   switch(type){
     case'start':return{command:'',retryOnFail:false,maxRetries:3};
     case'agent':return{mode:'auto',provider:'mimo',apiKey:'',url:'https://api.xiaomimimo.com/v1/chat/completions',model:'mimo-v2.5',systemPrompt:'You are a smart AI assistant. Follow the user instructions EXACTLY. If they ask for HTML/CSS, output HTML/CSS. If they ask for Python, output Python. If they ask for JavaScript, output JavaScript. Output the correct code language as requested. Always output code in proper code blocks. IMPORTANT: Respond in Thai or English ONLY. NEVER use Chinese characters (中文, 的, 了, 是, 我, 你, 他, 她, 它, 们, 这, 那, 什么, 怎么, 为什么, 哪里, 时候, 可以, 需要, 想要, 应该, 必须, 请, 谢谢, 你好, 再见). If any Chinese characters appear in your response, replace them with Thai or English equivalents immediately.',headers:'{}',body:'{"model":"mimo-v2.5","messages":[{"role":"user","content":"{{input}}"}]}',responsePath:'',useFewShot:'false',retryOnFail:true,maxRetries:3};
-    case'localai':return{host:'localhost',port:11434,model:'gemma4:e4b',systemPrompt:'',bodyTemplate:'{}',retryOnFail:true,maxRetries:3};
+    case'localai':return{host:'server',port:8890,model:'qwen3.5:9b',systemPrompt:'',bodyTemplate:'{}',retryOnFail:true,maxRetries:3};
     case'prompt':return{template:'{{input}}',separator:'\n---\n'};
     case'search':return{source:'duckduckgo',apiKey:'',apiUrl:''};
     case'process':return{operation:'uppercase',pattern:'',replaceWith:''};
@@ -2301,10 +2301,11 @@ function processNode(n,ctx){
 var CHAT_MODELS=[
   {id:'mimo-v2.5',name:'MiMo v2.5',provider:'mimo'},
   {id:'gemma4:e4b',name:'Gemma 4 (Ollama)',provider:'ollama'},
-  {id:'qwen3.5:4b',name:'Qwen 3.5 4B (Ollama)',provider:'ollama'},
   {id:'qwen3.5:9b',name:'Qwen 3.5 9B (Ollama)',provider:'ollama'},
-  {id:'gemma4:12b',name:'Gemma 4 12B (Ollama)',provider:'ollama'},
-  {id:'qwen3.6:latest',name:'Qwen 3.6 (Ollama)',provider:'ollama'}
+  {id:'gpt-oss-20b-mxfp4',name:'GPT-OSS 20B (Ollama)',provider:'ollama'},
+  {id:'gpt-oss-local',name:'GPT-OSS Local (Ollama)',provider:'ollama'},
+  {id:'gpt-oss-20b-custom',name:'GPT-OSS 20B Custom (Ollama)',provider:'ollama'},
+  {id:'gpt-oss-20b',name:'GPT-OSS 20B (Ollama)',provider:'ollama'}
 ];
 function addMessage(role,content){
   var chatArea=document.getElementById('chatArea'),empty=chatArea.querySelector('.chat-empty');if(empty)empty.remove();
