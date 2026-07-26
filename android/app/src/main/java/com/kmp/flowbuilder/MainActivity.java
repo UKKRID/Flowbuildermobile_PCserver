@@ -15,7 +15,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private static final String PREFS_NAME = "FlowBuilderPrefs";
     private static final String KEY_SERVER_URL = "server_url";
-    private static final String DEFAULT_URL = "http://100.66.197.93:8890";
+    private static final String DEFAULT_URL = "http://100.67.129.107:8890";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
