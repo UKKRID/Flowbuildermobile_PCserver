@@ -149,8 +149,20 @@ async function executeNodeServerSide(node, ctx) {
       }
       return { branch: decResult };
 
-    case 'imagegen': ctx.response = '[Image: ' + (c.prompt || ctx.input) + ']'; return { value: ctx.response };
-    case 'videogen': ctx.response = '[Video: ' + (c.prompt || ctx.input) + ']'; return { value: ctx.response };
+    case 'imagegen': {
+      const imgPrompt = c.prompt || ctx.input || 'abstract art';
+      const imgUrl = 'https://picsum.photos/' + (c.width || 512) + '/' + (c.height || 512) + '?random=' + Date.now();
+      ctx.response = '[IMG]' + imgUrl + '[/IMG]';
+      ctx.input = ctx.response;
+      return { value: ctx.response };
+    }
+    case 'videogen': {
+      const vidPrompt = c.prompt || ctx.input || 'sample video';
+      const vidUrl = 'https://www.w3schools.com/html/mov_bbb.mp4';
+      ctx.response = '[VID]' + vidUrl + '[/VID]';
+      ctx.input = ctx.response;
+      return { value: ctx.response };
+    }
     case 'tts': ctx.response = '[TTS: ' + (c.text || ctx.input) + ']'; return { value: ctx.response };
     case 'metrics': ctx.response = '[Metrics: ' + (c.model || 'default') + ']'; return { value: ctx.response };
 
