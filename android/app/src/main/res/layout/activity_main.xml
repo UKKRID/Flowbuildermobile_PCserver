@@ -28,21 +28,50 @@
             android:text="AI Workflow Builder"
             android:textSize="14sp"
             android:textColor="#9ca3af"
-            android:layout_marginBottom="32dp"/>
+            android:layout_marginBottom="24dp"/>
 
-        <EditText
-            android:id="@+id/inputIP"
+        <!-- Saved IPs Spinner -->
+        <Spinner
+            android:id="@+id/spinnerIPs"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:hint="Server IP (e.g. 100.66.197.93:8890)"
-            android:textColor="#ffffff"
-            android:textColorHint="#6b7280"
+            android:layout_height="48dp"
             android:background="@drawable/input_bg"
-            android:padding="16dp"
-            android:textSize="16sp"
-            android:inputType="textUri"
-            android:singleLine="true"
-            android:layout_marginBottom="16dp"/>
+            android:padding="8dp"
+            android:layout_marginBottom="12dp"/>
+
+        <!-- IP Input with Online Status -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="16dp">
+
+            <EditText
+                android:id="@+id/inputIP"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:hint="Server IP (e.g. 100.66.197.93:8890)"
+                android:textColor="#ffffff"
+                android:textColorHint="#6b7280"
+                android:background="@drawable/input_bg"
+                android:padding="16dp"
+                android:textSize="14sp"
+                android:inputType="textUri"
+                android:singleLine="true"/>
+
+            <TextView
+                android:id="@+id/tvOnlineStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="56dp"
+                android:gravity="center"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text=""
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:visibility="gone"/>
+        </LinearLayout>
 
         <EditText
             android:id="@+id/inputUsername"
@@ -89,8 +118,7 @@
             android:layout_height="wrap_content"
             android:text=""
             android:textSize="12sp"
-            android:textColor="#ef4444"
-            android:layout_marginTop="8dp"/>
+            android:textColor="#ef4444"/>
 
     </LinearLayout>
 
