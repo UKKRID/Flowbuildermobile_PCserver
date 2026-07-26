@@ -41,7 +41,7 @@ public class MainActivity extends Activity {
     private static final String KEY_PASSWORD = "password";
     private static final String KEY_LOGGED_IN = "logged_in";
     private static final String KEY_SAVED_IPS = "saved_ips";
-    private static final String DEFAULT_IP = "100.66.197.93:8890";
+    private static final String DEFAULT_IP = "100.67.129.107:8890";
 
     private Handler handler = new Handler();
     private Runnable checkConnectionRunnable;
