@@ -678,6 +678,47 @@ async function handleRequest(req, res) {
         return;
     }
 
+    // ===== PUBLIC MEDIA ENDPOINTS =====
+    if (req.url === '/api/media/image' && req.method === 'POST') {
+        try {
+            const body = JSON.parse(await readBody(req));
+            const prompt = body.prompt || 'abstract art';
+            const width = body.width || 512;
+            const height = body.height || 512;
+            const imageUrl = 'https://picsum.photos/' + width + '/' + height + '?random=' + Date.now();
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ url: imageUrl, prompt: prompt, width: width, height: height }));
+        } catch (e) { res.writeHead(500, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'Image generation failed' })); }
+        return;
+    }
+
+    if (req.url === '/api/media/video' && req.method === 'POST') {
+        try {
+            const body = JSON.parse(await readBody(req));
+            const prompt = body.prompt || 'sample video';
+            const duration = body.duration || 5;
+            const videoUrl = 'https://www.w3schools.com/html/mov_bbb.mp4';
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ url: videoUrl, prompt: prompt, duration: duration }));
+        } catch (e) { res.writeHead(500, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'Video generation failed' })); }
+        return;
+    }
+
+    if (req.url === '/api/media/save' && req.method === 'POST') {
+        try {
+            const body = JSON.parse(await readBody(req));
+            const content = body.content || '';
+            const filename = body.filename || 'output_' + Date.now() + '.txt';
+            const savePath = path.join(DATA_DIR, 'saves', filename);
+            const dir = path.dirname(savePath);
+            if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+            fs.writeFileSync(savePath, content);
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ ok: true, path: savePath }));
+        } catch (e) { res.writeHead(500, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'Save failed' })); }
+        return;
+    }
+
     // ===== PROTECTED ENDPOINTS =====
     const token = extractToken(req);
     const apiKey = req.headers['x-api-key'];

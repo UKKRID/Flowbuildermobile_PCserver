@@ -778,13 +778,12 @@ body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:v
 </div>
 <div class="modal-body" id="modalBody" style="max-height:50vh;overflow-y:auto"><pre id="outputContent" style="font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word"></pre></div>
 <div class="modal-footer" style="flex-wrap:wrap;gap:6px">
-<button class="modal-btn secondary" onclick="downloadOutput()" style="flex:1">💾 .txt</button>
+<button class="modal-btn primary" onclick="saveOutputToServer()" style="flex:1">💾 Save</button>
+<button class="modal-btn secondary" onclick="downloadOutput()" style="flex:1">📥 .txt</button>
 <button class="modal-btn secondary" onclick="downloadOutputJSON()" style="flex:1">📄 .json</button>
-<button class="modal-btn secondary" onclick="downloadOutputCSV()" style="flex:1">📊 .csv</button>
 <button class="modal-btn secondary" onclick="downloadOutputHTML()" style="flex:1">🌐 .html</button>
-<button class="modal-btn secondary" onclick="openOutputNewTab()" style="flex:1">🔗 เปิดเว็บ</button>
-<button class="modal-btn secondary" onclick="copyOutput()" style="flex:2;font-size:14px;font-weight:700;padding:12px">📋 Copy ผลลัพธ์</button>
-<button class="modal-btn secondary" onclick="showOutput(currentOutputContent)" style="flex:1">🔄 ดูซ้ำ</button>
+<button class="modal-btn secondary" onclick="openOutputNewTab()" style="flex:1">🔗 New Tab</button>
+<button class="modal-btn secondary" onclick="copyOutput()" style="flex:2;font-size:14px;font-weight:700;padding:12px">📋 Copy</button>
 <button class="modal-btn secondary" onclick="closeOutput()" style="flex:1">ปิด</button>
 </div>
 </div>
@@ -2195,8 +2194,24 @@ function processNode(n,ctx){
         var dbHeaders={'Content-Type':'application/json'};try{dbHeaders=JSON.parse(c.headers||'{}')}catch(e){}var dbBody={};try{dbBody=JSON.parse(c.body||'{}')}catch(e){}if(!dbBody.data&&ctx.input)dbBody.data=ctx.input;
         if(c.url){fetchWithRetry(c.url,{method:c.method,mode:'cors',headers:dbHeaders,body:c.method!=='GET'?JSON.stringify(dbBody):undefined,signal:currentAbortController?currentAbortController.signal:undefined},c.maxRetries||3).then(function(r){return r.json()}).then(function(d){ctx.response=JSON.stringify(d);ctx.input=ctx.response;resolve({value:ctx.response})}).catch(function(err){reject(err)})}
         else{ctx.response='[No URL configured]';resolve({value:ctx.response})}break;
-      case'imagegen':ctx.response='[Image: '+(c.prompt||ctx.input)+']';resolve({value:ctx.response});break;
-      case'videogen':ctx.response='[Video: '+(c.prompt||ctx.input)+']';resolve({value:ctx.response});break;
+      case'imagegen':
+        ctx.response='[Generating image: '+(c.prompt||ctx.input)+']';
+        fetch(serverUrl+'/api/media/image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:c.prompt||ctx.input,width:c.width||512,height:c.height||512})})
+        .then(function(r){return r.json()})
+        .then(function(d){
+          if(d.url){ctx.response='[IMG]'+d.url+'[/IMG]';ctx.input=ctx.response}
+          resolve({value:ctx.response});
+        }).catch(function(){resolve({value:ctx.response})});
+        break;
+      case'videogen':
+        ctx.response='[Generating video: '+(c.prompt||ctx.input)+']';
+        fetch(serverUrl+'/api/media/video',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:c.prompt||ctx.input,duration:c.duration||5})})
+        .then(function(r){return r.json()})
+        .then(function(d){
+          if(d.url){ctx.response='[VID]'+d.url+'[/VID]';ctx.input=ctx.response}
+          resolve({value:ctx.response});
+        }).catch(function(){resolve({value:ctx.response})});
+        break;
       case'tts':ctx.response='[TTS: '+(c.text||ctx.input)+']';resolve({value:ctx.response});break;
       case'metrics':ctx.response='[Metrics: '+(c.model||selectedModel)+']';resolve({value:ctx.response});break;
       case'output':
@@ -3129,7 +3144,41 @@ function showOutput(content){
   currentOutputContent=content||'';
   var modal=document.getElementById('outputModal');
   var modalBody=document.getElementById('modalBody');
-  if(modalBody)modalBody.innerHTML='<pre id="outputContent" style="font-size:13px;line-height:1.7;white-space:pre-wrap;word-break:break-word;padding:16px;background:var(--input-bg);border:1px solid var(--border);border-radius:12px">'+escHtml(currentOutputContent)+'</pre>';
+  
+  // Check for image tags
+  var imgRegex=/\[IMG\](.*?)\[\/IMG\]/g;
+  var vidRegex=/\[VID\](.*?)\[\/VID\]/g;
+  var hasMedia=imgRegex.test(content)||vidRegex.test(content);
+  
+  if(hasMedia){
+    var html='<div style="padding:16px">';
+    // Process images
+    var imgMatches=content.match(/\[IMG\](.*?)\[\/IMG\]/g);
+    if(imgMatches){
+      imgMatches.forEach(function(m){
+        var url=m.replace('[IMG]','').replace('[/IMG]','');
+        html+='<div style="margin-bottom:16px"><img src="'+url+'" style="max-width:100%;border-radius:12px;border:1px solid var(--border)" onerror="this.style.display=\'none\'"/></div>';
+      });
+    }
+    // Process videos
+    var vidMatches=content.match(/\[VID\](.*?)\[\/VID\]/g);
+    if(vidMatches){
+      vidMatches.forEach(function(m){
+        var url=m.replace('[VID]','').replace('[/VID]','');
+        html+='<div style="margin-bottom:16px"><video controls style="max-width:100%;border-radius:12px;border:1px solid var(--border)"><source src="'+url+'" type="video/mp4">Your browser does not support video.</video></div>';
+      });
+    }
+    // Process text (remove tags)
+    var textOnly=content.replace(/\[IMG\].*?\[\/IMG\]/g,'').replace(/\[VID\].*?\[\/VID\]/g,'').trim();
+    if(textOnly){
+      html+='<pre style="font-size:13px;line-height:1.7;white-space:pre-wrap;word-break:break-word;padding:16px;background:var(--input-bg);border:1px solid var(--border);border-radius:12px">'+escHtml(textOnly)+'</pre>';
+    }
+    html+='</div>';
+    modalBody.innerHTML=html;
+  }else{
+    modalBody.innerHTML='<pre id="outputContent" style="font-size:13px;line-height:1.7;white-space:pre-wrap;word-break:break-word;padding:16px;background:var(--input-bg);border:1px solid var(--border);border-radius:12px">'+escHtml(currentOutputContent)+'</pre>';
+  }
+  
   var chars=currentOutputContent.length;
   var lines=currentOutputContent.split('\n').length;
   var words=currentOutputContent.split(/\s+/).filter(function(w){return w}).length;
@@ -3192,6 +3241,17 @@ function setOutputViewMode(mode){
     if(outputEl)outputEl.textContent=currentOutputContent;
     modalBody.innerHTML='<pre id="outputContent" style="font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word">'+escHtml(currentOutputContent)+'</pre>';
   }
+}
+function saveOutputToServer(){
+  var content=currentOutputContent||'';
+  var filename='output_'+Date.now()+'.txt';
+  fetch(serverUrl+'/api/media/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:content,filename:filename})})
+  .then(function(r){return r.json()})
+  .then(function(d){
+    if(d.ok){showToast('Saved: '+filename);addLog('success','Output saved: '+filename)}
+    else{showToast('Save failed')}
+  })
+  .catch(function(e){showToast('Save error: '+e.message)});
 }
 function downloadOutput(){downloadFile(currentOutputContent,'output-'+Date.now()+'.txt','text/plain')}
 function downloadOutputJSON(){try{JSON.parse(currentOutputContent);downloadFile(currentOutputContent,'output-'+Date.now()+'.json','application/json')}catch(e){downloadFile(JSON.stringify({content:currentOutputContent},null,2),'output-'+Date.now()+'.json','application/json')}}
